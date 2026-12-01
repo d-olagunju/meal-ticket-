@@ -51,7 +51,16 @@ export default function VendorScanner() {
         body: JSON.stringify({ token, vendor_id: "temp_test_id" }) 
       })
       
-      const data = await res.json()
+      // Read the raw text first to see if it's an HTML error page
+      const text = await res.text()
+      
+      let data;
+      try {
+        data = JSON.parse(text)
+      } catch (e) {
+        // If it fails to parse, show the exact HTML text in the error message
+        throw new Error(`Server returned HTML (Status ${res.status}): ${text.slice(0, 50)}...`)
+      }
 
       if (data.success) {
         setStatus('success')
@@ -60,12 +69,11 @@ export default function VendorScanner() {
         setStatus('error')
         setMessage(data.error || "Invalid Card")
       }
-    } catch (err) {
+    } catch (err: any) {
       setStatus('error')
-      setMessage("Network error. Try again.")
+      setMessage(err.message || "Network error. Try again.")
     }
   }
-
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4">
       
