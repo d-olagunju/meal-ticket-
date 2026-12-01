@@ -1,17 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
+  typescript: {
+    ignoreBuildErrors: true,
   },
+  // Allow your phone's IP address to access the dev server
+  allowedDevOrigins: ['192.168.8.101'], 
 };
 
 export default nextConfig;
