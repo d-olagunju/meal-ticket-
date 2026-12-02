@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 type Vendor = { id: string; username: string; status: string; setup_code: string; plain_password: string }
 type Card = { id: string; card_id: string; status: string; vendors: { username: string } | null }
+type Settings = { valid_from: string; valid_until: string }
 
 export default function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -11,7 +12,12 @@ export default function AdminDashboard() {
   
   const [vendors, setVendors] = useState<Vendor[]>([])
   const [cards, setCards] = useState<Card[]>([])
+  const [settings, setSettings] = useState<Settings | null>(null)
   const [loading, setLoading] = useState(false)
+
+  // For the date inputs
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
 
   async function fetchData() {
     try {
@@ -30,7 +36,13 @@ export default function AdminDashboard() {
       const data = await res.json()
       if (data.vendors) setVendors(data.vendors)
       if (data.cards) setCards(data.cards)
-      setIsAuthenticated(true) // Success!
+      if (data.settings) {
+        setSettings(data.settings)
+        // Format ISO strings to YYYY-MM-DD for the input fields
+        setStartDate(data.settings.valid_from ? data.settings.valid_from.split('T')[0] : '')
+        setEndDate(data.settings.valid_until ? data.settings.valid_until.split('T')[0] : '')
+      }
+      setIsAuthenticated(true)
       setPinError('')
     } catch (err) {
       console.error(err)
@@ -45,33 +57,49 @@ export default function AdminDashboard() {
     if (isAuthenticated) fetchData()
   }, [isAuthenticated])
 
-  async function updateVendorStatus(vendorId: string, newStatus: string) {
-    await fetch('/api/admin/approve', {
+  async function saveSettings() {
+    if (!startDate || !endDate) return alert("Please select both dates")
+    
+    // Convert to ISO string (adding time so it covers the full day)
+    const isoStart = new Date(startDate + 'T00:00:00').toISOString()
+    const isoEnd = new Date(endDate + 'T23:59:59').toISOString()
+
+    const res = await fetch('/api/admin/settings', {
       method: 'POST',
       headers: { 
         'Content-Type': 'application/json',
         'x-admin-pin': pin 
       },
+      body: JSON.stringify({ valid_from: isoStart, valid_until: isoEnd })
+    })
+    
+    if (res.ok) {
+      alert("Event dates updated successfully!")
+      fetchData()
+    } else {
+      alert("Failed to update dates")
+    }
+  }
+
+  async function updateVendorStatus(vendorId: string, newStatus: string) {
+    await fetch('/api/admin/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
       body: JSON.stringify({ vendorId, status: newStatus })
     })
     fetchData()
   }
 
   async function handleAction(vendorId: string, action: string) {
-    if (action === 'reset_account' && !confirm("Are you sure? This deletes their password and requires them to set up again.")) return
+    if (action === 'reset_account' && !confirm("Are you sure? This deletes their password.")) return
     
     const res = await fetch('/api/admin/actions', {
       method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'x-admin-pin': pin 
-      },
+      headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
       body: JSON.stringify({ vendorId, action })
     })
     const data = await res.json()
-    if (data.success && action === 'generate_code') {
-      alert(`New Setup Code generated: ${data.code}`)
-    }
+    if (data.success && action === 'generate_code') alert(`New Setup Code: ${data.code}`)
     fetchData()
   }
 
@@ -79,7 +107,6 @@ export default function AdminDashboard() {
     e.preventDefault()
     setLoading(true)
     setPinError('')
-    // This triggers fetchData() via the useEffect, which validates the PIN against the backend
     setIsAuthenticated(true)
   }
 
@@ -92,9 +119,7 @@ export default function AdminDashboard() {
           {pinError && <p className="text-red-500 text-sm mb-4 text-center">{pinError}</p>}
           <form onSubmit={handleLogin}>
             <input 
-              type="password" 
-              placeholder="Enter Admin PIN" 
-              value={pin}
+              type="password" placeholder="Enter Admin PIN" value={pin}
               onChange={(e) => setPin(e.target.value)}
               className="w-full border p-3 rounded mb-4 text-center text-xl tracking-widest text-gray-900"
             />
@@ -118,6 +143,21 @@ export default function AdminDashboard() {
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold">Convo Master Dashboard</h1>
         <button onClick={() => { setIsAuthenticated(false); setPin(''); }} className="text-sm text-gray-500 underline">Lock Dashboard</button>
+      </div>
+
+      {/* EVENT SETTINGS SECTION */}
+      <div className="bg-white border p-6 rounded-lg shadow-sm mb-8 flex flex-col md:flex-row items-end gap-4">
+        <div className="flex-1">
+          <label className="block text-sm font-bold text-gray-700 mb-1">Event Start Date</label>
+          <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
+        </div>
+        <div className="flex-1">
+          <label className="block text-sm font-bold text-gray-700 mb-1">Event End Date</label>
+          <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
+        </div>
+        <button onClick={saveSettings} className="bg-gray-800 text-white font-bold py-2 px-6 rounded hover:bg-gray-900 h-[42px]">
+          Save Dates
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
@@ -174,7 +214,6 @@ export default function AdminDashboard() {
                           {v.status.toUpperCase()}
                         </span>
                       )}
-                      
                       <div className="flex gap-2 mt-2">
                         <button onClick={() => handleAction(v.id, 'generate_code')} className="text-xs bg-gray-200 text-gray-800 px-2 py-1 rounded hover:bg-gray-300 font-semibold">Generate Code</button>
                         <button onClick={() => handleAction(v.id, 'reset_account')} className="text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded hover:bg-orange-200 font-semibold">Reset Account</button>

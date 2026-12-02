@@ -7,7 +7,6 @@ const supabaseAdmin = createClient(
 )
 
 export async function GET(req: Request) {
-  // Check the PIN in the request headers
   const providedPin = req.headers.get('x-admin-pin')
   if (providedPin !== process.env.ADMIN_PIN) {
     return NextResponse.json({ error: 'Unauthorized: Incorrect PIN' }, { status: 401 })
@@ -15,10 +14,11 @@ export async function GET(req: Request) {
 
   const { data: vendors, error: vError } = await supabaseAdmin.from('vendors').select('*')
   const { data: cards, error: cError } = await supabaseAdmin.from('cards').select('*, vendors(username)').order('card_id')
+  const { data: settings, error: sError } = await supabaseAdmin.from('settings').select('*').eq('id', 1).single()
 
-  if (vError || cError) {
+  if (vError || cError || sError) {
     return NextResponse.json({ error: 'Failed to fetch data' }, { status: 500 })
   }
 
-  return NextResponse.json({ vendors, cards })
+  return NextResponse.json({ vendors, cards, settings })
 }
