@@ -10,9 +10,16 @@ export default function VendorScanner() {
 
   // 1. Check if they are logged in
   useEffect(() => {
+    // Secret reset trick if you add ?reset=true to the URL
+    if (typeof window !== 'undefined' && window.location.search.includes('reset=true')) {
+      localStorage.removeItem('vendor_id')
+      localStorage.removeItem('vendor_name')
+      window.location.href = '/vendor/login'
+      return
+    }
+
     const id = localStorage.getItem('vendor_id')
     if (!id) {
-      // Force Safari to redirect
       window.location.href = '/vendor/login'
     } else {
       setVendorId(id)
@@ -80,7 +87,7 @@ export default function VendorScanner() {
     window.location.href = '/vendor/login'
   }
 
-  if (status === 'loading') return <div className="p-10 text-center text-xl font-bold">Checking login...</div>
+  if (status === 'loading') return <div className="p-10 text-center text-xl font-bold text-gray-800">Checking login...</div>
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4">
@@ -101,7 +108,7 @@ export default function VendorScanner() {
 
       {status === 'scanning' && (
         <div className="w-full max-w-md bg-white p-4 rounded-xl shadow-lg">
-          <h2 className="text-xl font-bold mb-4 text-center">Point camera at QR Code</h2>
+          <h2 className="text-xl font-bold mb-4 text-center text-gray-800">Point camera at QR Code</h2>
           <div id="reader" className="w-full"></div>
           <button 
             onClick={() => setStatus('idle')}
