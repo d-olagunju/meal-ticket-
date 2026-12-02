@@ -28,7 +28,6 @@ export async function POST(req: Request) {
 
     // 3. Check if it belongs to this vendor
     if (card.vendor_id !== vendor_id) {
-      // Find who it actually belongs to for the error message
       const { data: owner } = await supabaseAdmin.from('vendors').select('username').eq('id', card.vendor_id).single()
       return NextResponse.json({ success: false, error: `WRONG VENDOR (Belongs to ${owner?.username})` })
     }

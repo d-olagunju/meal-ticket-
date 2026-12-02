@@ -1,9 +1,7 @@
 'use client'
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 
 export default function VendorLogin() {
-  const router = useRouter()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [setupCode, setSetupCode] = useState('')
@@ -33,11 +31,12 @@ export default function VendorLogin() {
       if (isFirstTime) {
         alert("Setup complete! Please wait for the Master Admin to approve your account.")
         setIsFirstTime(false)
+        setPassword('')
       } else {
-        // Save vendor ID to the phone's browser memory
         localStorage.setItem('vendor_id', data.vendor.id)
         localStorage.setItem('vendor_name', data.vendor.username)
-        router.push('/vendor') // Go to scanner
+        // Force redirect to scanner
+        window.location.href = '/vendor' 
       }
     } else {
       setError(data.error)
@@ -54,17 +53,17 @@ export default function VendorLogin() {
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Username</label>
-            <input type="text" required value={username} onChange={e => setUsername(e.target.value)} className="w-full border p-2 rounded" placeholder="e.g. vendor_a" />
+            <input type="text" required value={username} onChange={e => setUsername(e.target.value)} className="w-full border p-2 rounded text-gray-900" placeholder="e.g. vendor_a" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-            <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full border p-2 rounded" />
+            <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
           </div>
 
           {isFirstTime && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Setup Code (Provided by Admin)</label>
-              <input type="text" required value={setupCode} onChange={e => setSetupCode(e.target.value)} className="w-full border p-2 rounded" placeholder="e.g. 111111" />
+              <input type="text" required value={setupCode} onChange={e => setSetupCode(e.target.value)} className="w-full border p-2 rounded text-gray-900" placeholder="e.g. 111111" />
             </div>
           )}
 
@@ -74,7 +73,7 @@ export default function VendorLogin() {
         </form>
 
         <div className="mt-6 text-center">
-          <button onClick={() => setIsFirstTime(!isFirstTime)} className="text-sm text-blue-600 hover:underline">
+          <button type="button" onClick={() => setIsFirstTime(!isFirstTime)} className="text-sm text-blue-600 hover:underline">
             {isFirstTime ? 'Already set up? Log in here.' : 'First time here? Use your setup code.'}
           </button>
         </div>

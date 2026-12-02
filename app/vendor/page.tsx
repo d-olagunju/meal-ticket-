@@ -1,10 +1,8 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode'
-import { useRouter } from 'next/navigation'
 
 export default function VendorScanner() {
-  const router = useRouter()
   const [vendorId, setVendorId] = useState<string | null>(null)
   const [status, setStatus] = useState<'idle' | 'scanning' | 'success' | 'error' | 'loading'>('loading')
   const [message, setMessage] = useState('')
@@ -14,12 +12,13 @@ export default function VendorScanner() {
   useEffect(() => {
     const id = localStorage.getItem('vendor_id')
     if (!id) {
-      router.push('/vendor/login')
+      // Force Safari to redirect
+      window.location.href = '/vendor/login'
     } else {
       setVendorId(id)
       setStatus('idle')
     }
-  }, [router])
+  }, [])
 
   // 2. The Camera Logic
   useEffect(() => {
@@ -57,7 +56,7 @@ export default function VendorScanner() {
       const res = await fetch('/api/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, vendor_id: vendorId }) // Sends the REAL vendor ID now
+        body: JSON.stringify({ token, vendor_id: vendorId })
       })
       
       const data = await res.json()
@@ -78,10 +77,10 @@ export default function VendorScanner() {
   function handleLogout() {
     localStorage.removeItem('vendor_id')
     localStorage.removeItem('vendor_name')
-    router.push('/vendor/login')
+    window.location.href = '/vendor/login'
   }
 
-  if (status === 'loading') return <div className="p-10 text-center">Loading...</div>
+  if (status === 'loading') return <div className="p-10 text-center text-xl font-bold">Checking login...</div>
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4">
