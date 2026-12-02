@@ -9,21 +9,32 @@ export default function AdminDashboard() {
   const [cards, setCards] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const res = await fetch('/api/admin')
-        const data = await res.json()
-        if (data.vendors) setVendors(data.vendors)
-        if (data.cards) setCards(data.cards)
-      } catch (err) {
-        console.error("Failed to load data", err)
-      } finally {
-        setLoading(false)
-      }
+  async function fetchData() {
+    try {
+      const res = await fetch('/api/admin')
+      const data = await res.json()
+      if (data.vendors) setVendors(data.vendors)
+      if (data.cards) setCards(data.cards)
+    } catch (err) {
+      console.error("Failed to load data", err)
+    } finally {
+      setLoading(false)
     }
+  }
+
+  useEffect(() => {
     fetchData()
   }, [])
+
+  // Function to Approve or Reject a vendor
+  async function updateVendorStatus(vendorId: string, newStatus: string) {
+    await fetch('/api/admin/approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vendorId, status: newStatus })
+    })
+    fetchData() // Refresh the table
+  }
 
   if (loading) return <div className="p-10 text-center text-xl font-medium">Loading Master Dashboard...</div>
 
@@ -50,21 +61,21 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* NEW: Vendor Summary Table */}
-      <h2 className="text-xl font-bold mb-4">Vendor Card Usage</h2>
+      {/* Vendor Summary Table */}
+      <h2 className="text-xl font-bold mb-4">Vendor Management</h2>
       <div className="border rounded-lg overflow-hidden shadow-sm bg-white mb-10">
         <table className="w-full text-left border-collapse">
           <thead className="bg-gray-100">
             <tr>
               <th className="p-4 border-b font-semibold text-gray-700">Vendor Name</th>
               <th className="p-4 border-b font-semibold text-gray-700 text-center">Total Cards</th>
-              <th className="p-4 border-b font-semibold text-gray-700 text-center text-green-700">Used (Served)</th>
+              <th className="p-4 border-b font-semibold text-gray-700 text-center text-green-700">Used</th>
               <th className="p-4 border-b font-semibold text-gray-700 text-center text-blue-700">Unused</th>
+              <th className="p-4 border-b font-semibold text-gray-700 text-center">Status & Actions</th>
             </tr>
           </thead>
           <tbody>
             {vendors.map(v => {
-              // Calculate stats for this specific vendor
               const vendorCards = cards.filter(c => c.vendors?.username === v.username)
               const used = vendorCards.filter(c => c.status === 'redeemed').length
               const unused = vendorCards.filter(c => c.status === 'unused').length
@@ -73,15 +84,19 @@ export default function AdminDashboard() {
                 <tr key={v.id} className="border-b hover:bg-gray-50">
                   <td className="p-4 font-bold">{v.username}</td>
                   <td className="p-4 text-center font-medium bg-gray-50">{vendorCards.length}</td>
+                  <td className="p-4 text-center"><span className="bg-green-100 text-green-800 px-3 py-1 rounded-full font-bold">{used}</span></td>
+                  <td className="p-4 text-center"><span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-bold">{unused}</span></td>
                   <td className="p-4 text-center">
-                    <span className="bg-green-100 text-green-800 px-3 py-1 rounded-full font-bold">
-                      {used}
-                    </span>
-                  </td>
-                  <td className="p-4 text-center">
-                    <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-bold">
-                      {unused}
-                    </span>
+                    {v.status === 'pending_approval' ? (
+                      <div className="flex gap-2 justify-center">
+                        <button onClick={() => updateVendorStatus(v.id, 'active')} className="bg-green-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-green-700">Approve</button>
+                        <button onClick={() => updateVendorStatus(v.id, 'disabled')} className="bg-red-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-red-700">Reject</button>
+                      </div>
+                    ) : (
+                      <span className={`px-3 py-1 rounded-full font-bold text-sm ${v.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                        {v.status.toUpperCase()}
+                      </span>
+                    )}
                   </td>
                 </tr>
               )
@@ -90,7 +105,7 @@ export default function AdminDashboard() {
         </table>
       </div>
 
-      {/* Existing Card Status Table */}
+      {/* All Cards Table */}
       <h2 className="text-xl font-bold mb-4">All 120 Cards Status</h2>
       <div className="border rounded-lg overflow-hidden shadow-sm bg-white max-h-[500px] overflow-y-auto">
         <table className="w-full text-left border-collapse">
@@ -107,9 +122,7 @@ export default function AdminDashboard() {
                 <td className="p-3 font-mono text-sm">{card.card_id}</td>
                 <td className="p-3 text-sm">{card.vendors?.username || 'Unknown'}</td>
                 <td className="p-3">
-                  <span className={`px-2 py-1 rounded text-xs font-bold ${
-                    card.status === 'redeemed' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'
-                  }`}>
+                  <span className={`px-2 py-1 rounded text-xs font-bold ${card.status === 'redeemed' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'}`}>
                     {card.status.toUpperCase()}
                   </span>
                 </td>

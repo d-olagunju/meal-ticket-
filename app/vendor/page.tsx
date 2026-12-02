@@ -1,16 +1,30 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { Html5Qrcode } from 'html5-qrcode'
+import { useRouter } from 'next/navigation'
 
 export default function VendorScanner() {
-  const [status, setStatus] = useState<'idle' | 'scanning' | 'success' | 'error'>('idle')
+  const router = useRouter()
+  const [vendorId, setVendorId] = useState<string | null>(null)
+  const [status, setStatus] = useState<'idle' | 'scanning' | 'success' | 'error' | 'loading'>('loading')
   const [message, setMessage] = useState('')
   const scannerRef = useRef<Html5Qrcode | null>(null)
 
+  // 1. Check if they are logged in
+  useEffect(() => {
+    const id = localStorage.getItem('vendor_id')
+    if (!id) {
+      router.push('/vendor/login')
+    } else {
+      setVendorId(id)
+      setStatus('idle')
+    }
+  }, [router])
+
+  // 2. The Camera Logic
   useEffect(() => {
     if (status !== 'scanning') return
 
-    // Use the core Html5Qrcode class instead of the Scanner wrapper
     const scanner = new Html5Qrcode("reader")
     scannerRef.current = scanner
 
@@ -18,49 +32,35 @@ export default function VendorScanner() {
       { facingMode: "environment" },
       { fps: 10, qrbox: { width: 250, height: 250 } },
       async (decodedText) => {
-        // 1. Stop the camera immediately when a code is found
         if (scanner.isScanning) {
           await scanner.stop()
         }
-        // 2. Verify with the backend
         await verifyCard(decodedText)
       },
-      (errorMessage) => {
-        // This continuously fires when no QR code is in view. We ignore it.
-      }
+      (errorMessage) => {}
     ).catch((err) => {
-      // If the camera fails to start (e.g. permission denied or not HTTPS)
-      console.error("Camera failed to start:", err)
+      console.error("Camera failed:", err)
       setStatus('error')
-      setMessage("Camera error. Please ensure you are on HTTPS and allowed camera access.")
+      setMessage("Camera error. Please ensure you allowed camera access.")
     })
 
     return () => {
-      // Cleanup when leaving the page
       if (scanner.isScanning) {
         scanner.stop().catch(console.error)
       }
     }
   }, [status])
 
+  // 3. The Verification Logic
   async function verifyCard(token: string) {
     try {
       const res = await fetch('/api/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token, vendor_id: "temp_test_id" }) 
+        body: JSON.stringify({ token, vendor_id: vendorId }) // Sends the REAL vendor ID now
       })
       
-      // Read the raw text first to see if it's an HTML error page
-      const text = await res.text()
-      
-      let data;
-      try {
-        data = JSON.parse(text)
-      } catch (e) {
-        // If it fails to parse, show the exact HTML text in the error message
-        throw new Error(`Server returned HTML (Status ${res.status}): ${text.slice(0, 50)}...`)
-      }
+      const data = await res.json()
 
       if (data.success) {
         setStatus('success')
@@ -69,27 +69,40 @@ export default function VendorScanner() {
         setStatus('error')
         setMessage(data.error || "Invalid Card")
       }
-    } catch (err: any) {
+    } catch (err) {
       setStatus('error')
-      setMessage(err.message || "Network error. Try again.")
+      setMessage("Network error. Try again.")
     }
   }
+
+  function handleLogout() {
+    localStorage.removeItem('vendor_id')
+    localStorage.removeItem('vendor_name')
+    router.push('/vendor/login')
+  }
+
+  if (status === 'loading') return <div className="p-10 text-center">Loading...</div>
+
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4">
       
       {status === 'idle' && (
-        <button 
-          onClick={() => setStatus('scanning')}
-          className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition"
-        >
-          Start Scanning
-        </button>
+        <div className="text-center flex flex-col gap-4">
+          <button 
+            onClick={() => setStatus('scanning')}
+            className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition"
+          >
+            Start Scanning
+          </button>
+          <button onClick={handleLogout} className="text-red-500 font-medium underline mt-4">
+            Log Out
+          </button>
+        </div>
       )}
 
       {status === 'scanning' && (
         <div className="w-full max-w-md bg-white p-4 rounded-xl shadow-lg">
           <h2 className="text-xl font-bold mb-4 text-center">Point camera at QR Code</h2>
-          {/* The camera video will be injected into this div */}
           <div id="reader" className="w-full"></div>
           <button 
             onClick={() => setStatus('idle')}

@@ -3,20 +3,14 @@ import { createClient } from '@supabase/supabase-js'
 
 export async function POST(req: Request) {
   try {
-    const { token } = await req.json()
+    const { token, vendor_id } = await req.json()
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    const supabaseAdmin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    )
 
-    if (!supabaseUrl || !supabaseKey) {
-      return NextResponse.json({ 
-        success: false, 
-        error: "Server Config Error: Missing Environment Variables." 
-      })
-    }
-
-    const supabaseAdmin = createClient(supabaseUrl, supabaseKey)
-
+    // 1. Find the card
     const { data: card, error } = await supabaseAdmin
       .from('cards')
       .select('*')
@@ -27,10 +21,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "Card not found in system" })
     }
 
+    // 2. Check if it's already used
     if (card.status === 'redeemed') {
       return NextResponse.json({ success: false, error: "ALREADY SERVED" })
     }
 
+    // 3. Check if it belongs to this vendor
+    if (card.vendor_id !== vendor_id) {
+      // Find who it actually belongs to for the error message
+      const { data: owner } = await supabaseAdmin.from('vendors').select('username').eq('id', card.vendor_id).single()
+      return NextResponse.json({ success: false, error: `WRONG VENDOR (Belongs to ${owner?.username})` })
+    }
+
+    // 4. Mark as redeemed
     const { error: updateError } = await supabaseAdmin
       .from('cards')
       .update({ status: 'redeemed', redeemed_at: new Date().toISOString() })
