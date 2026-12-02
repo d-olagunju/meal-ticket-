@@ -26,14 +26,13 @@ export default function AdminDashboard() {
     fetchData()
   }, [])
 
-  // Function to Approve or Reject a vendor
   async function updateVendorStatus(vendorId: string, newStatus: string) {
     await fetch('/api/admin/approve', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ vendorId, status: newStatus })
     })
-    fetchData() // Refresh the table
+    fetchData()
   }
 
   if (loading) return <div className="p-10 text-center text-xl font-medium">Loading Master Dashboard...</div>
@@ -45,7 +44,6 @@ export default function AdminDashboard() {
     <div className="p-8 max-w-6xl mx-auto text-gray-800">
       <h1 className="text-3xl font-bold mb-8">Convo Master Dashboard</h1>
 
-      {/* Top Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         <div className="bg-blue-50 border border-blue-200 p-6 rounded-lg text-center shadow-sm">
           <p className="text-sm text-blue-800 font-semibold mb-1">Total Cards</p>
@@ -61,7 +59,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Vendor Summary Table */}
       <h2 className="text-xl font-bold mb-4">Vendor Management</h2>
       <div className="border rounded-lg overflow-hidden shadow-sm bg-white mb-10">
         <table className="w-full text-left border-collapse">
@@ -105,7 +102,6 @@ export default function AdminDashboard() {
         </table>
       </div>
 
-      {/* All Cards Table */}
       <h2 className="text-xl font-bold mb-4">All 120 Cards Status</h2>
       <div className="border rounded-lg overflow-hidden shadow-sm bg-white max-h-[500px] overflow-y-auto">
         <table className="w-full text-left border-collapse">

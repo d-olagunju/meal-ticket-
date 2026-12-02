@@ -35,7 +35,6 @@ export default function VendorLogin() {
       } else {
         localStorage.setItem('vendor_id', data.vendor.id)
         localStorage.setItem('vendor_name', data.vendor.username)
-        // Force redirect to scanner
         window.location.href = '/vendor' 
       }
     } else {

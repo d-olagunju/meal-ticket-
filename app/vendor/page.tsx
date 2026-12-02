@@ -8,9 +8,7 @@ export default function VendorScanner() {
   const [message, setMessage] = useState('')
   const scannerRef = useRef<Html5Qrcode | null>(null)
 
-  // 1. Check if they are logged in
   useEffect(() => {
-    // Secret reset trick if you add ?reset=true to the URL
     if (typeof window !== 'undefined' && window.location.search.includes('reset=true')) {
       localStorage.removeItem('vendor_id')
       localStorage.removeItem('vendor_name')
@@ -27,7 +25,6 @@ export default function VendorScanner() {
     }
   }, [])
 
-  // 2. The Camera Logic
   useEffect(() => {
     if (status !== 'scanning') return
 
@@ -57,7 +54,6 @@ export default function VendorScanner() {
     }
   }, [status])
 
-  // 3. The Verification Logic
   async function verifyCard(token: string) {
     try {
       const res = await fetch('/api/verify', {
@@ -91,13 +87,9 @@ export default function VendorScanner() {
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4">
-      
       {status === 'idle' && (
         <div className="text-center flex flex-col gap-4">
-          <button 
-            onClick={() => setStatus('scanning')}
-            className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition"
-          >
+          <button onClick={() => setStatus('scanning')} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
             Start Scanning
           </button>
           <button onClick={handleLogout} className="text-red-500 font-medium underline mt-4">
@@ -110,10 +102,7 @@ export default function VendorScanner() {
         <div className="w-full max-w-md bg-white p-4 rounded-xl shadow-lg">
           <h2 className="text-xl font-bold mb-4 text-center text-gray-800">Point camera at QR Code</h2>
           <div id="reader" className="w-full"></div>
-          <button 
-            onClick={() => setStatus('idle')}
-            className="mt-4 w-full bg-gray-300 text-gray-800 py-3 rounded-lg font-bold"
-          >
+          <button onClick={() => setStatus('idle')} className="mt-4 w-full bg-gray-300 text-gray-800 py-3 rounded-lg font-bold">
             Cancel
           </button>
         </div>
@@ -138,7 +127,6 @@ export default function VendorScanner() {
           </button>
         </div>
       )}
-
     </div>
   )
 }

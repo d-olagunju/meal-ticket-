@@ -10,40 +10,28 @@ export async function POST(req: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     )
 
-    // 1. Find the card
-    const { data: card, error } = await supabaseAdmin
-      .from('cards')
-      .select('*')
-      .eq('token', token)
-      .single()
+    const { data: card, error } = await supabaseAdmin.from('cards').select('*').eq('token', token).single()
 
     if (error || !card) {
       return NextResponse.json({ success: false, error: "Card not found in system" })
     }
 
-    // 2. Check if it's already used
     if (card.status === 'redeemed') {
       return NextResponse.json({ success: false, error: "ALREADY SERVED" })
     }
 
-    // 3. Check if it belongs to this vendor
     if (card.vendor_id !== vendor_id) {
       const { data: owner } = await supabaseAdmin.from('vendors').select('username').eq('id', card.vendor_id).single()
       return NextResponse.json({ success: false, error: `WRONG VENDOR (Belongs to ${owner?.username})` })
     }
 
-    // 4. Mark as redeemed
-    const { error: updateError } = await supabaseAdmin
-      .from('cards')
-      .update({ status: 'redeemed', redeemed_at: new Date().toISOString() })
-      .eq('id', card.id)
+    const { error: updateError } = await supabaseAdmin.from('cards').update({ status: 'redeemed', redeemed_at: new Date().toISOString() }).eq('id', card.id)
 
     if (updateError) {
       return NextResponse.json({ success: false, error: "Database update failed" })
     }
 
     return NextResponse.json({ success: true, card_id: card.card_id })
-    
   } catch (err: any) {
     return NextResponse.json({ success: false, error: "Server Crash: " + err.message })
   }
