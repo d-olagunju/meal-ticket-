@@ -11,23 +11,31 @@ export default function AdminDashboard() {
   
   const [vendors, setVendors] = useState<Vendor[]>([])
   const [cards, setCards] = useState<Card[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
 
   async function fetchData() {
     try {
       const res = await fetch('/api/admin', {
-        headers: { 'x-admin-pin': pin } // Send the PIN!
+        headers: { 'x-admin-pin': pin }
       })
+      
       if (res.status === 401) {
         setIsAuthenticated(false)
-        setPinError('Session expired or invalid PIN')
+        setPinError('Incorrect PIN. Please try again.')
+        setPin('')
+        setLoading(false)
         return
       }
+
       const data = await res.json()
       if (data.vendors) setVendors(data.vendors)
       if (data.cards) setCards(data.cards)
+      setIsAuthenticated(true) // Success!
+      setPinError('')
     } catch (err) {
       console.error(err)
+      setPinError('Network error. Please try again.')
+      setIsAuthenticated(false)
     } finally {
       setLoading(false)
     }
@@ -69,15 +77,10 @@ export default function AdminDashboard() {
 
   function handleLogin(e: React.FormEvent) {
     e.preventDefault()
-    // We just check if it's the correct PIN client-side first to avoid loading the page
-    if (pin === '1234') {
-      setIsAuthenticated(true)
-      setPinError('')
-      setLoading(true)
-    } else {
-      setPinError('Incorrect PIN')
-      setPin('')
-    }
+    setLoading(true)
+    setPinError('')
+    // This triggers fetchData() via the useEffect, which validates the PIN against the backend
+    setIsAuthenticated(true)
   }
 
   // --- LOGIN SCREEN ---
@@ -95,11 +98,10 @@ export default function AdminDashboard() {
               onChange={(e) => setPin(e.target.value)}
               className="w-full border p-3 rounded mb-4 text-center text-xl tracking-widest text-gray-900"
             />
-            <button type="submit" className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700">
-              Unlock Dashboard
+            <button disabled={loading} type="submit" className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700">
+              {loading ? 'Verifying...' : 'Unlock Dashboard'}
             </button>
           </form>
-          <p className="text-xs text-gray-400 text-center mt-4">Default PIN is 1234</p>
         </div>
       </div>
     )
