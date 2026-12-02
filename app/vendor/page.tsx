@@ -10,6 +10,7 @@ export default function VendorScanner() {
   
   const [manualCode, setManualCode] = useState('')
   const [torchOn, setTorchOn] = useState(false)
+  const audioCtxRef = useRef<AudioContext | null>(null)
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.search.includes('reset=true')) {
@@ -57,6 +58,41 @@ export default function VendorScanner() {
     }
   }, [status])
 
+  // Play Sound Effect
+  function playSound(type: 'success' | 'error') {
+    try {
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)()
+      }
+      const ctx = audioCtxRef.current
+      if (ctx.state === 'suspended') ctx.resume()
+
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+
+      if (type === 'success') {
+        osc.type = 'sine'
+        osc.frequency.setValueAtTime(800, ctx.currentTime)
+        osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1)
+        gain.gain.setValueAtTime(1, ctx.currentTime)
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3)
+        osc.start()
+        osc.stop(ctx.currentTime + 0.3)
+      } else {
+        osc.type = 'square'
+        osc.frequency.setValueAtTime(150, ctx.currentTime)
+        gain.gain.setValueAtTime(1, ctx.currentTime)
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4)
+        osc.start()
+        osc.stop(ctx.currentTime + 0.4)
+      }
+    } catch (e) {
+      console.log("Audio not supported", e)
+    }
+  }
+
   async function verifyCard(inputToken: string) {
     try {
       const res = await fetch('/api/verify', {
@@ -68,13 +104,16 @@ export default function VendorScanner() {
       const data = await res.json()
 
       if (data.success) {
+        playSound('success')
         setStatus('success')
         setMessage(`SERVED: ${data.card_id}`)
       } else {
+        playSound('error')
         setStatus('error')
         setMessage(data.error || "Invalid Card")
       }
     } catch (err) {
+      playSound('error')
       setStatus('error')
       setMessage("Network error. Try again.")
     }
@@ -112,6 +151,14 @@ export default function VendorScanner() {
     window.location.href = '/vendor/login'
   }
 
+  // Initializing the audio context on the first click (required by iPhones)
+  function handleStartScan() {
+    if (!audioCtxRef.current) {
+      audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)()
+    }
+    setStatus('scanning')
+  }
+
   if (status === 'loading') return <div className="p-10 text-center text-xl font-bold text-gray-800">Checking login...</div>
 
   return (
@@ -119,7 +166,7 @@ export default function VendorScanner() {
       
       {status === 'idle' && (
         <div className="text-center flex flex-col gap-4 w-full max-w-sm">
-          <button onClick={() => setStatus('scanning')} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
+          <button onClick={handleStartScan} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
             Start Scanning
           </button>
           

@@ -1,0 +1,16 @@
+{
+  "name": "Convo Meal Scanner",
+  "short_name": "Convo Scanner",
+  "description": "Vendor scanning app for Convo meal tickets",
+  "start_url": "/vendor",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2933/2933245.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
