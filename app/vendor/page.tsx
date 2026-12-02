@@ -8,7 +8,6 @@ export default function VendorScanner() {
   const [message, setMessage] = useState('')
   const scannerRef = useRef<Html5Qrcode | null>(null)
   
-  // For manual entry & torch
   const [manualCode, setManualCode] = useState('')
   const [torchOn, setTorchOn] = useState(false)
 
@@ -84,9 +83,8 @@ export default function VendorScanner() {
   async function toggleTorch() {
     if (!scannerRef.current) return
     try {
-      // This depends on the browser/device supporting the torch API
       const state = await scannerRef.current.getState()
-      if (state === 2) { // 2 means SCANNING
+      if (state === 2) { 
         await scannerRef.current.applyVideoConstraints({
           // @ts-ignore
           advanced: [{ torch: !torchOn }]
@@ -130,10 +128,10 @@ export default function VendorScanner() {
             <div className="flex gap-2">
               <input 
                 type="text" 
-                placeholder="e.g. V1-015" 
+                placeholder="e.g. A7B9C2K4" 
                 value={manualCode}
                 onChange={e => setManualCode(e.target.value)}
-                className="flex-1 border p-2 rounded text-gray-900 font-mono uppercase"
+                className="flex-1 border p-2 rounded text-gray-900 font-mono uppercase text-center font-bold tracking-widest"
               />
               <button type="submit" className="bg-gray-800 text-white font-bold px-4 rounded hover:bg-gray-900">
                 Serve
