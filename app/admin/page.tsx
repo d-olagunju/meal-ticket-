@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 
-type Vendor = { id: string; username: string; status: string; setup_code: string; plain_password: string }
+type Vendor = { id: string; username: string; status: string; setup_code: string; plain_password: string; device_token: string }
 type Card = { id: string; card_id: string; status: string; vendors: { username: string } | null }
 type Settings = { valid_from: string; valid_until: string }
 
@@ -14,17 +14,14 @@ export default function AdminDashboard() {
   const [cards, setCards] = useState<Card[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
   const [loading, setLoading] = useState(false)
-
-  // For the date inputs
+  
+  const [searchTerm, setSearchTerm] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
 
   async function fetchData() {
     try {
-      const res = await fetch('/api/admin', {
-        headers: { 'x-admin-pin': pin }
-      })
-      
+      const res = await fetch('/api/admin', { headers: { 'x-admin-pin': pin } })
       if (res.status === 401) {
         setIsAuthenticated(false)
         setPinError('Incorrect PIN. Please try again.')
@@ -32,13 +29,11 @@ export default function AdminDashboard() {
         setLoading(false)
         return
       }
-
       const data = await res.json()
       if (data.vendors) setVendors(data.vendors)
       if (data.cards) setCards(data.cards)
       if (data.settings) {
         setSettings(data.settings)
-        // Format ISO strings to YYYY-MM-DD for the input fields
         setStartDate(data.settings.valid_from ? data.settings.valid_from.split('T')[0] : '')
         setEndDate(data.settings.valid_until ? data.settings.valid_until.split('T')[0] : '')
       }
@@ -59,20 +54,14 @@ export default function AdminDashboard() {
 
   async function saveSettings() {
     if (!startDate || !endDate) return alert("Please select both dates")
-    
-    // Convert to ISO string (adding time so it covers the full day)
     const isoStart = new Date(startDate + 'T00:00:00').toISOString()
     const isoEnd = new Date(endDate + 'T23:59:59').toISOString()
 
     const res = await fetch('/api/admin/settings', {
       method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'x-admin-pin': pin 
-      },
+      headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
       body: JSON.stringify({ valid_from: isoStart, valid_until: isoEnd })
     })
-    
     if (res.ok) {
       alert("Event dates updated successfully!")
       fetchData()
@@ -92,6 +81,7 @@ export default function AdminDashboard() {
 
   async function handleAction(vendorId: string, action: string) {
     if (action === 'reset_account' && !confirm("Are you sure? This deletes their password.")) return
+    if (action === 'reset_device' && !confirm("Are you sure? This will allow them to log in on a new phone.")) return
     
     const res = await fetch('/api/admin/actions', {
       method: 'POST',
@@ -103,6 +93,32 @@ export default function AdminDashboard() {
     fetchData()
   }
 
+  async function toggleCardStatus(cardId: string, currentStatus: string) {
+    const newStatus = currentStatus === 'redeemed' ? 'unused' : 'redeemed'
+    const confirmMsg = newStatus === 'redeemed' ? "Manually serve this card?" : "Mark this card as UNUSED?"
+    if (!confirm(confirmMsg)) return
+
+    await fetch('/api/admin/manual-serve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+      body: JSON.stringify({ cardId, status: newStatus })
+    })
+    fetchData()
+  }
+
+  async function resetEvent() {
+    if (!confirm("🚨 WARNING: This will mark ALL cards as UNUSED and erase all test scans. Are you absolutely sure?")) return
+    
+    const res = await fetch('/api/admin/reset-event', {
+      method: 'POST',
+      headers: { 'x-admin-pin': pin }
+    })
+    if (res.ok) {
+      alert("All cards reset to UNUSED. Ready for the event!")
+      fetchData()
+    }
+  }
+
   function handleLogin(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
@@ -110,7 +126,6 @@ export default function AdminDashboard() {
     setIsAuthenticated(true)
   }
 
-  // --- LOGIN SCREEN ---
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
@@ -118,11 +133,7 @@ export default function AdminDashboard() {
           <h1 className="text-2xl font-bold mb-6 text-center text-gray-800">Admin Access</h1>
           {pinError && <p className="text-red-500 text-sm mb-4 text-center">{pinError}</p>}
           <form onSubmit={handleLogin}>
-            <input 
-              type="password" placeholder="Enter Admin PIN" value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              className="w-full border p-3 rounded mb-4 text-center text-xl tracking-widest text-gray-900"
-            />
+            <input type="password" placeholder="Enter Admin PIN" value={pin} onChange={(e) => setPin(e.target.value)} className="w-full border p-3 rounded mb-4 text-center text-xl tracking-widest text-gray-900" />
             <button disabled={loading} type="submit" className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700">
               {loading ? 'Verifying...' : 'Unlock Dashboard'}
             </button>
@@ -136,16 +147,23 @@ export default function AdminDashboard() {
 
   const redeemedCount = cards.filter(c => c.status === 'redeemed').length
   const pendingVendors = vendors.filter(v => v.status === 'pending_approval')
+  
+  // Filter cards for the table search
+  const filteredCards = cards.filter(c => 
+    c.card_id.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    (c.vendors?.username || '').toLowerCase().includes(searchTerm.toLowerCase())
+  )
 
-  // --- DASHBOARD ---
   return (
     <div className="p-8 max-w-7xl mx-auto text-gray-800">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold">Convo Master Dashboard</h1>
-        <button onClick={() => { setIsAuthenticated(false); setPin(''); }} className="text-sm text-gray-500 underline">Lock Dashboard</button>
+        <div className="flex gap-4">
+          <button onClick={resetEvent} className="text-sm bg-red-100 text-red-700 px-3 py-1 rounded font-bold hover:bg-red-200">Reset Event Data</button>
+          <button onClick={() => { setIsAuthenticated(false); setPin(''); }} className="text-sm text-gray-500 underline">Lock Dashboard</button>
+        </div>
       </div>
 
-      {/* EVENT SETTINGS SECTION */}
       <div className="bg-white border p-6 rounded-lg shadow-sm mb-8 flex flex-col md:flex-row items-end gap-4">
         <div className="flex-1">
           <label className="block text-sm font-bold text-gray-700 mb-1">Event Start Date</label>
@@ -155,9 +173,7 @@ export default function AdminDashboard() {
           <label className="block text-sm font-bold text-gray-700 mb-1">Event End Date</label>
           <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
         </div>
-        <button onClick={saveSettings} className="bg-gray-800 text-white font-bold py-2 px-6 rounded hover:bg-gray-900 h-[42px]">
-          Save Dates
-        </button>
+        <button onClick={saveSettings} className="bg-gray-800 text-white font-bold py-2 px-6 rounded hover:bg-gray-900 h-[42px]">Save Dates</button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
@@ -177,7 +193,7 @@ export default function AdminDashboard() {
 
       <h2 className="text-xl font-bold mb-4">Vendor Management</h2>
       <div className="border rounded-lg overflow-hidden shadow-sm bg-white mb-10 overflow-x-auto">
-        <table className="w-full text-left border-collapse min-w-[800px]">
+        <table className="w-full text-left border-collapse min-w-[900px]">
           <thead className="bg-gray-100">
             <tr>
               <th className="p-4 border-b font-semibold text-gray-700">Vendor</th>
@@ -214,8 +230,9 @@ export default function AdminDashboard() {
                           {v.status.toUpperCase()}
                         </span>
                       )}
-                      <div className="flex gap-2 mt-2">
-                        <button onClick={() => handleAction(v.id, 'generate_code')} className="text-xs bg-gray-200 text-gray-800 px-2 py-1 rounded hover:bg-gray-300 font-semibold">Generate Code</button>
+                      <div className="flex flex-wrap gap-2 mt-2 justify-center">
+                        <button onClick={() => handleAction(v.id, 'generate_code')} className="text-xs bg-gray-200 text-gray-800 px-2 py-1 rounded hover:bg-gray-300 font-semibold">Gen Code</button>
+                        <button onClick={() => handleAction(v.id, 'reset_device')} className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded hover:bg-yellow-200 font-semibold">Reset Device</button>
                         <button onClick={() => handleAction(v.id, 'reset_account')} className="text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded hover:bg-orange-200 font-semibold">Reset Account</button>
                       </div>
                     </div>
@@ -227,7 +244,15 @@ export default function AdminDashboard() {
         </table>
       </div>
 
-      <h2 className="text-xl font-bold mb-4">All 120 Cards Status</h2>
+      <div className="flex justify-between items-end mb-4">
+        <h2 className="text-xl font-bold">All 120 Cards Status</h2>
+        <input 
+          type="text" placeholder="Search Card ID..." 
+          value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
+          className="border p-2 rounded text-sm w-64 text-gray-900"
+        />
+      </div>
+      
       <div className="border rounded-lg overflow-hidden shadow-sm bg-white max-h-[500px] overflow-y-auto">
         <table className="w-full text-left border-collapse">
           <thead className="bg-gray-100 sticky top-0">
@@ -235,10 +260,11 @@ export default function AdminDashboard() {
               <th className="p-3 border-b font-semibold text-gray-700">Card ID</th>
               <th className="p-3 border-b font-semibold text-gray-700">Assigned Vendor</th>
               <th className="p-3 border-b font-semibold text-gray-700">Status</th>
+              <th className="p-3 border-b font-semibold text-gray-700 text-center">Admin Override</th>
             </tr>
           </thead>
           <tbody>
-            {cards.map(card => (
+            {filteredCards.map(card => (
               <tr key={card.id} className="border-b hover:bg-gray-50">
                 <td className="p-3 font-mono text-sm">{card.card_id}</td>
                 <td className="p-3 text-sm">{card.vendors?.username || 'Unknown'}</td>
@@ -246,6 +272,14 @@ export default function AdminDashboard() {
                   <span className={`px-2 py-1 rounded text-xs font-bold ${card.status === 'redeemed' ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700'}`}>
                     {card.status.toUpperCase()}
                   </span>
+                </td>
+                <td className="p-3 text-center">
+                  <button 
+                    onClick={() => toggleCardStatus(card.id, card.status)}
+                    className={`text-xs font-bold px-2 py-1 rounded border ${card.status === 'redeemed' ? 'border-red-300 text-red-600 hover:bg-red-50' : 'border-green-300 text-green-600 hover:bg-green-50'}`}
+                  >
+                    {card.status === 'redeemed' ? 'Mark Unused' : 'Serve Now'}
+                  </button>
                 </td>
               </tr>
             ))}
