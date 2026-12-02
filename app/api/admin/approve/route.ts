@@ -3,6 +3,12 @@ import { createClient } from '@supabase/supabase-js'
 
 export async function POST(req: Request) {
   try {
+    // Check PIN
+    const providedPin = req.headers.get('x-admin-pin')
+    if (providedPin !== process.env.ADMIN_PIN) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { vendorId, status } = await req.json()
 
     const supabaseAdmin = createClient(

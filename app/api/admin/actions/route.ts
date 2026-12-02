@@ -3,6 +3,12 @@ import { createClient } from '@supabase/supabase-js'
 
 export async function POST(req: Request) {
   try {
+    // Check PIN
+    const providedPin = req.headers.get('x-admin-pin')
+    if (providedPin !== process.env.ADMIN_PIN) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { vendorId, action, customCode } = await req.json()
 
     const supabaseAdmin = createClient(
@@ -11,14 +17,12 @@ export async function POST(req: Request) {
     )
 
     if (action === 'generate_code') {
-      // Generate a random 6-digit code if they didn't provide one
       const newCode = customCode || Math.floor(100000 + Math.random() * 900000).toString()
       await supabaseAdmin.from('vendors').update({ setup_code: newCode }).eq('id', vendorId)
       return NextResponse.json({ success: true, code: newCode })
     }
 
     if (action === 'reset_account') {
-      // Reset everything and force them back to setup
       const newCode = Math.floor(100000 + Math.random() * 900000).toString()
       await supabaseAdmin.from('vendors').update({ 
         status: 'pending_approval',

@@ -6,7 +6,13 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-export async function GET() {
+export async function GET(req: Request) {
+  // Check the PIN in the request headers
+  const providedPin = req.headers.get('x-admin-pin')
+  if (providedPin !== process.env.ADMIN_PIN) {
+    return NextResponse.json({ error: 'Unauthorized: Incorrect PIN' }, { status: 401 })
+  }
+
   const { data: vendors, error: vError } = await supabaseAdmin.from('vendors').select('*')
   const { data: cards, error: cError } = await supabaseAdmin.from('cards').select('*, vendors(username)').order('card_id')
 

@@ -8,14 +8,21 @@ export default function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [pin, setPin] = useState('')
   const [pinError, setPinError] = useState('')
-
+  
   const [vendors, setVendors] = useState<Vendor[]>([])
   const [cards, setCards] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
 
   async function fetchData() {
     try {
-      const res = await fetch('/api/admin')
+      const res = await fetch('/api/admin', {
+        headers: { 'x-admin-pin': pin } // Send the PIN!
+      })
+      if (res.status === 401) {
+        setIsAuthenticated(false)
+        setPinError('Session expired or invalid PIN')
+        return
+      }
       const data = await res.json()
       if (data.vendors) setVendors(data.vendors)
       if (data.cards) setCards(data.cards)
@@ -33,7 +40,10 @@ export default function AdminDashboard() {
   async function updateVendorStatus(vendorId: string, newStatus: string) {
     await fetch('/api/admin/approve', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin 
+      },
       body: JSON.stringify({ vendorId, status: newStatus })
     })
     fetchData()
@@ -44,7 +54,10 @@ export default function AdminDashboard() {
     
     const res = await fetch('/api/admin/actions', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin 
+      },
       body: JSON.stringify({ vendorId, action })
     })
     const data = await res.json()
@@ -54,6 +67,19 @@ export default function AdminDashboard() {
     fetchData()
   }
 
+  function handleLogin(e: React.FormEvent) {
+    e.preventDefault()
+    // We just check if it's the correct PIN client-side first to avoid loading the page
+    if (pin === '1234') {
+      setIsAuthenticated(true)
+      setPinError('')
+      setLoading(true)
+    } else {
+      setPinError('Incorrect PIN')
+      setPin('')
+    }
+  }
+
   // --- LOGIN SCREEN ---
   if (!isAuthenticated) {
     return (
@@ -61,22 +87,18 @@ export default function AdminDashboard() {
         <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-sm">
           <h1 className="text-2xl font-bold mb-6 text-center text-gray-800">Admin Access</h1>
           {pinError && <p className="text-red-500 text-sm mb-4 text-center">{pinError}</p>}
-          <input 
-            type="password" 
-            placeholder="Enter Admin PIN" 
-            value={pin}
-            onChange={(e) => setPin(e.target.value)}
-            className="w-full border p-3 rounded mb-4 text-center text-xl tracking-widest text-gray-900"
-          />
-          <button 
-            onClick={() => {
-              if (pin === '1234') { setIsAuthenticated(true); setPinError(''); }
-              else { setPinError('Incorrect PIN'); setPin(''); }
-            }}
-            className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700"
-          >
-            Unlock Dashboard
-          </button>
+          <form onSubmit={handleLogin}>
+            <input 
+              type="password" 
+              placeholder="Enter Admin PIN" 
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              className="w-full border p-3 rounded mb-4 text-center text-xl tracking-widest text-gray-900"
+            />
+            <button type="submit" className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700">
+              Unlock Dashboard
+            </button>
+          </form>
           <p className="text-xs text-gray-400 text-center mt-4">Default PIN is 1234</p>
         </div>
       </div>
@@ -93,7 +115,7 @@ export default function AdminDashboard() {
     <div className="p-8 max-w-7xl mx-auto text-gray-800">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-3xl font-bold">Convo Master Dashboard</h1>
-        <button onClick={() => setIsAuthenticated(false)} className="text-sm text-gray-500 underline">Lock Dashboard</button>
+        <button onClick={() => { setIsAuthenticated(false); setPin(''); }} className="text-sm text-gray-500 underline">Lock Dashboard</button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
