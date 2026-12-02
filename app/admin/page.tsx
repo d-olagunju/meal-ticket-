@@ -1,10 +1,14 @@
 'use client'
 import { useEffect, useState } from 'react'
 
-type Vendor = { id: string; username: string; status: string }
+type Vendor = { id: string; username: string; status: string; setup_code: string; plain_password: string }
 type Card = { id: string; card_id: string; status: string; vendors: { username: string } | null }
 
 export default function AdminDashboard() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [pin, setPin] = useState('')
+  const [pinError, setPinError] = useState('')
+
   const [vendors, setVendors] = useState<Vendor[]>([])
   const [cards, setCards] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
@@ -16,15 +20,15 @@ export default function AdminDashboard() {
       if (data.vendors) setVendors(data.vendors)
       if (data.cards) setCards(data.cards)
     } catch (err) {
-      console.error("Failed to load data", err)
+      console.error(err)
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    fetchData()
-  }, [])
+    if (isAuthenticated) fetchData()
+  }, [isAuthenticated])
 
   async function updateVendorStatus(vendorId: string, newStatus: string) {
     await fetch('/api/admin/approve', {
@@ -35,14 +39,62 @@ export default function AdminDashboard() {
     fetchData()
   }
 
+  async function handleAction(vendorId: string, action: string) {
+    if (action === 'reset_account' && !confirm("Are you sure? This deletes their password and requires them to set up again.")) return
+    
+    const res = await fetch('/api/admin/actions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vendorId, action })
+    })
+    const data = await res.json()
+    if (data.success && action === 'generate_code') {
+      alert(`New Setup Code generated: ${data.code}`)
+    }
+    fetchData()
+  }
+
+  // --- LOGIN SCREEN ---
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-gray-900 flex items-center justify-center p-4">
+        <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-sm">
+          <h1 className="text-2xl font-bold mb-6 text-center text-gray-800">Admin Access</h1>
+          {pinError && <p className="text-red-500 text-sm mb-4 text-center">{pinError}</p>}
+          <input 
+            type="password" 
+            placeholder="Enter Admin PIN" 
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            className="w-full border p-3 rounded mb-4 text-center text-xl tracking-widest text-gray-900"
+          />
+          <button 
+            onClick={() => {
+              if (pin === '1234') { setIsAuthenticated(true); setPinError(''); }
+              else { setPinError('Incorrect PIN'); setPin(''); }
+            }}
+            className="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700"
+          >
+            Unlock Dashboard
+          </button>
+          <p className="text-xs text-gray-400 text-center mt-4">Default PIN is 1234</p>
+        </div>
+      </div>
+    )
+  }
+
   if (loading) return <div className="p-10 text-center text-xl font-medium">Loading Master Dashboard...</div>
 
   const redeemedCount = cards.filter(c => c.status === 'redeemed').length
   const pendingVendors = vendors.filter(v => v.status === 'pending_approval')
 
+  // --- DASHBOARD ---
   return (
-    <div className="p-8 max-w-6xl mx-auto text-gray-800">
-      <h1 className="text-3xl font-bold mb-8">Convo Master Dashboard</h1>
+    <div className="p-8 max-w-7xl mx-auto text-gray-800">
+      <div className="flex justify-between items-center mb-8">
+        <h1 className="text-3xl font-bold">Convo Master Dashboard</h1>
+        <button onClick={() => setIsAuthenticated(false)} className="text-sm text-gray-500 underline">Lock Dashboard</button>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         <div className="bg-blue-50 border border-blue-200 p-6 rounded-lg text-center shadow-sm">
@@ -60,14 +112,13 @@ export default function AdminDashboard() {
       </div>
 
       <h2 className="text-xl font-bold mb-4">Vendor Management</h2>
-      <div className="border rounded-lg overflow-hidden shadow-sm bg-white mb-10">
-        <table className="w-full text-left border-collapse">
+      <div className="border rounded-lg overflow-hidden shadow-sm bg-white mb-10 overflow-x-auto">
+        <table className="w-full text-left border-collapse min-w-[800px]">
           <thead className="bg-gray-100">
             <tr>
-              <th className="p-4 border-b font-semibold text-gray-700">Vendor Name</th>
-              <th className="p-4 border-b font-semibold text-gray-700 text-center">Total Cards</th>
-              <th className="p-4 border-b font-semibold text-gray-700 text-center text-green-700">Used</th>
-              <th className="p-4 border-b font-semibold text-gray-700 text-center text-blue-700">Unused</th>
+              <th className="p-4 border-b font-semibold text-gray-700">Vendor</th>
+              <th className="p-4 border-b font-semibold text-gray-700 text-center">Cards (Used/Total)</th>
+              <th className="p-4 border-b font-semibold text-gray-700 text-center">Credentials</th>
               <th className="p-4 border-b font-semibold text-gray-700 text-center">Status & Actions</th>
             </tr>
           </thead>
@@ -75,25 +126,36 @@ export default function AdminDashboard() {
             {vendors.map(v => {
               const vendorCards = cards.filter(c => c.vendors?.username === v.username)
               const used = vendorCards.filter(c => c.status === 'redeemed').length
-              const unused = vendorCards.filter(c => c.status === 'unused').length
 
               return (
                 <tr key={v.id} className="border-b hover:bg-gray-50">
                   <td className="p-4 font-bold">{v.username}</td>
-                  <td className="p-4 text-center font-medium bg-gray-50">{vendorCards.length}</td>
-                  <td className="p-4 text-center"><span className="bg-green-100 text-green-800 px-3 py-1 rounded-full font-bold">{used}</span></td>
-                  <td className="p-4 text-center"><span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-bold">{unused}</span></td>
                   <td className="p-4 text-center">
-                    {v.status === 'pending_approval' ? (
-                      <div className="flex gap-2 justify-center">
-                        <button onClick={() => updateVendorStatus(v.id, 'active')} className="bg-green-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-green-700">Approve</button>
-                        <button onClick={() => updateVendorStatus(v.id, 'disabled')} className="bg-red-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-red-700">Reject</button>
+                    <span className="bg-green-100 text-green-800 px-2 py-1 rounded font-bold text-sm mr-2">{used} Used</span>
+                    <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded font-bold text-sm">{vendorCards.length} Total</span>
+                  </td>
+                  <td className="p-4 text-center text-sm">
+                    <p><strong>Code:</strong> {v.setup_code || 'N/A'}</p>
+                    <p><strong>Pass:</strong> {v.plain_password || 'Not set'}</p>
+                  </td>
+                  <td className="p-4 text-center">
+                    <div className="flex flex-col gap-2 items-center">
+                      {v.status === 'pending_approval' ? (
+                        <div className="flex gap-2">
+                          <button onClick={() => updateVendorStatus(v.id, 'active')} className="bg-green-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-green-700">Approve</button>
+                          <button onClick={() => updateVendorStatus(v.id, 'disabled')} className="bg-red-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-red-700">Reject</button>
+                        </div>
+                      ) : (
+                        <span className={`px-3 py-1 rounded-full font-bold text-sm ${v.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                          {v.status.toUpperCase()}
+                        </span>
+                      )}
+                      
+                      <div className="flex gap-2 mt-2">
+                        <button onClick={() => handleAction(v.id, 'generate_code')} className="text-xs bg-gray-200 text-gray-800 px-2 py-1 rounded hover:bg-gray-300 font-semibold">Generate Code</button>
+                        <button onClick={() => handleAction(v.id, 'reset_account')} className="text-xs bg-orange-100 text-orange-800 px-2 py-1 rounded hover:bg-orange-200 font-semibold">Reset Account</button>
                       </div>
-                    ) : (
-                      <span className={`px-3 py-1 rounded-full font-bold text-sm ${v.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                        {v.status.toUpperCase()}
-                      </span>
-                    )}
+                    </div>
                   </td>
                 </tr>
               )
