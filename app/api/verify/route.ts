@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 
 export async function POST(req: Request) {
   try {
+    // 'token' here could be the QR token or the typed Card ID (e.g. V1-001)
     const { token, vendor_id } = await req.json()
 
     const supabaseAdmin = createClient(
@@ -24,8 +25,12 @@ export async function POST(req: Request) {
       }
     }
 
-    // 3. Find the card
-    const { data: card, error } = await supabaseAdmin.from('cards').select('*').eq('token', token).single()
+    // 3. Find the card by Token (QR Scan) OR Card ID (Manual entry)
+    const { data: card, error } = await supabaseAdmin
+      .from('cards')
+      .select('*')
+      .or(`token.eq.${token},card_id.eq.${token.toUpperCase()}`)
+      .single()
 
     if (error || !card) {
       return NextResponse.json({ success: false, error: "Card not found in system" })
@@ -40,7 +45,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: `WRONG VENDOR (Belongs to ${owner?.username})` })
     }
 
-    const { error: updateError } = await supabaseAdmin.from('cards').update({ status: 'redeemed', redeemed_at: new Date().toISOString() }).eq('id', card.id)
+    const { error: updateError } = await supabaseAdmin
+      .from('cards')
+      .update({ status: 'redeemed', redeemed_at: new Date().toISOString() })
+      .eq('id', card.id)
 
     if (updateError) {
       return NextResponse.json({ success: false, error: "Database update failed" })
