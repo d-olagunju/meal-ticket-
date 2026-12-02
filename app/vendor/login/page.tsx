@@ -14,31 +14,43 @@ export default function VendorLogin() {
     setLoading(true)
     setError('')
 
-    const res = await fetch('/api/vendor/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        username, 
-        password, 
-        setupCode: isFirstTime ? setupCode : undefined 
+    try {
+      const res = await fetch('/api/vendor/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          username, 
+          password, 
+          setupCode: isFirstTime ? setupCode : undefined 
+        })
       })
-    })
 
-    const data = await res.json()
-    setLoading(false)
-
-    if (data.success) {
-      if (isFirstTime) {
-        alert("Setup complete! Please wait for the Master Admin to approve your account.")
-        setIsFirstTime(false)
-        setPassword('')
-      } else {
-        localStorage.setItem('vendor_id', data.vendor.id)
-        localStorage.setItem('vendor_name', data.vendor.username)
-        window.location.href = '/vendor' 
+      // First check if the server returned an HTML error page instead of JSON
+      const text = await res.text()
+      let data
+      try {
+        data = JSON.parse(text)
+      } catch (parseError) {
+        throw new Error(`Server error (Status ${res.status}). Please check Vercel logs.`)
       }
-    } else {
-      setError(data.error)
+
+      if (data.success) {
+        if (isFirstTime) {
+          alert("Setup complete! Please wait for the Master Admin to approve your account.")
+          setIsFirstTime(false)
+          setPassword('')
+        } else {
+          localStorage.setItem('vendor_id', data.vendor.id)
+          localStorage.setItem('vendor_name', data.vendor.username)
+          window.location.href = '/vendor' 
+        }
+      } else {
+        setError(data.error || "Login failed")
+      }
+    } catch (err: any) {
+      setError(err.message || "Network error. Check your internet connection.")
+    } finally {
+      setLoading(false) // THIS guarantees the button will never get stuck again
     }
   }
 
@@ -72,7 +84,7 @@ export default function VendorLogin() {
         </form>
 
         <div className="mt-6 text-center">
-          <button type="button" onClick={() => setIsFirstTime(!isFirstTime)} className="text-sm text-blue-600 hover:underline">
+          <button type="button" onClick={() => { setIsFirstTime(!isFirstTime); setError(''); }} className="text-sm text-blue-600 hover:underline">
             {isFirstTime ? 'Already set up? Log in here.' : 'First time here? Use your setup code.'}
           </button>
         </div>
