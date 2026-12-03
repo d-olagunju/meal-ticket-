@@ -15,10 +15,12 @@ export default function VendorScanner() {
   const [isOnline, setIsOnline] = useState(true)
   const [offlineCards, setOfflineCards] = useState<any[]>([])
   
-  // Navigation & Flag states
   const [activeTab, setActiveTab] = useState<'scan' | 'history'>('scan')
   const [flagCode, setFlagCode] = useState('')
   const [flagReason, setFlagReason] = useState('')
+  
+  // Branding state
+  const [brand, setBrand] = useState({ name: 'Convo Meal Ticket', color: '#2563eb', logo: '' })
 
   useEffect(() => {
     const id = localStorage.getItem('vendor_id')
@@ -28,6 +30,7 @@ export default function VendorScanner() {
       setVendorId(id)
       setStatus('idle')
       loadOfflineCards(id)
+      fetchBranding()
     }
 
     const handleOnline = () => { setIsOnline(true); syncQueue(); }
@@ -44,6 +47,27 @@ export default function VendorScanner() {
     }
   }, [])
 
+  async function fetchBranding() {
+    try {
+      const res = await fetch('/api/settings')
+      const data = await res.json()
+      if (data.settings) {
+        setBrand({
+          name: data.settings.app_name || 'Convo Meal Ticket',
+          color: data.settings.primary_color || '#2563eb',
+          logo: data.settings.logo_url || ''
+        })
+        localStorage.setItem('brand_settings', JSON.stringify(data.settings))
+      }
+    } catch (err) {
+      const saved = localStorage.getItem('brand_settings')
+      if (saved) {
+        const s = JSON.parse(saved)
+        setBrand({ name: s.app_name, color: s.primary_color, logo: s.logo_url })
+      }
+    }
+  }
+
   async function loadOfflineCards(id: string) {
     try {
       const res = await fetch('/api/vendor/cards', {
@@ -53,7 +77,6 @@ export default function VendorScanner() {
       })
       const data = await res.json()
       if (data.success) {
-        // Merge new data with local redeemed_at times if they exist
         const existing = JSON.parse(localStorage.getItem('offline_cards') || '[]')
         const merged = data.cards.map((newCard: any) => {
           const old = existing.find((e: any) => e.id === newCard.id)
@@ -115,10 +138,7 @@ export default function VendorScanner() {
 
   async function verifyCard(inputToken: string) {
     const currentCards = JSON.parse(localStorage.getItem('offline_cards') || '[]')
-    
-    const card = currentCards.find((c: any) => 
-      c.token === inputToken || c.manual_code === inputToken.toUpperCase()
-    )
+    const card = currentCards.find((c: any) => c.token === inputToken || c.manual_code === inputToken.toUpperCase())
 
     if (!card) {
       playSound('error'); setStatus('error'); setMessage("Invalid Card (Not yours or not found)")
@@ -130,9 +150,7 @@ export default function VendorScanner() {
     }
 
     const now = new Date().toISOString()
-    const updatedCards = currentCards.map((c: any) => 
-      c.id === card.id ? { ...c, status: 'redeemed', redeemed_at: now } : c
-    )
+    const updatedCards = currentCards.map((c: any) => c.id === card.id ? { ...c, status: 'redeemed', redeemed_at: now } : c)
     localStorage.setItem('offline_cards', JSON.stringify(updatedCards))
     setOfflineCards(updatedCards)
 
@@ -162,9 +180,7 @@ export default function VendorScanner() {
       } else {
         alert(data.error)
       }
-    } catch (err) {
-      alert("Network error. Try again.")
-    }
+    } catch (err) { alert("Network error. Try again.") }
   }
 
   async function toggleTorch() {
@@ -222,30 +238,30 @@ export default function VendorScanner() {
 
   if (status === 'loading') return <div className="p-10 text-center text-xl font-bold text-gray-800">Checking login...</div>
 
-  // Filter served cards for history
-  const servedCards = offlineCards
-    .filter((c: any) => c.status === 'redeemed')
-    .sort((a: any, b: any) => new Date(b.redeemed_at).getTime() - new Date(a.redeemed_at).getTime())
+  const servedCards = offlineCards.filter((c: any) => c.status === 'redeemed').sort((a: any, b: any) => new Date(b.redeemed_at).getTime() - new Date(a.redeemed_at).getTime())
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center pt-10 px-4 pb-4">
       
-      {/* Connection Status Banner */}
       <div className={`fixed top-0 left-0 right-0 text-center py-1 text-xs font-bold text-white z-50 ${isOnline ? 'bg-green-600' : 'bg-red-600'}`}>
         {isOnline ? 'ONLINE' : 'OFFLINE MODE'}
       </div>
 
-      {/* Tabs */}
-      <div className="flex bg-white rounded-lg shadow-sm mb-6 w-full max-w-sm overflow-hidden">
-        <button onClick={() => setActiveTab('scan')} className={`flex-1 py-3 font-bold ${activeTab === 'scan' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>Scanner</button>
-        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold ${activeTab === 'history' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>My History ({servedCards.length})</button>
+      <div className="w-full max-w-sm flex flex-col items-center mb-6">
+        {brand.logo && <img src={brand.logo} alt="Logo" className="h-16 object-contain mb-2" />}
+        <h1 className="text-2xl font-bold text-gray-800">{brand.name}</h1>
+      </div>
+
+      <div className="flex bg-white rounded-lg shadow-sm mb-6 w-full max-w-sm overflow-hidden border">
+        <button onClick={() => setActiveTab('scan')} className={`flex-1 py-3 font-bold ${activeTab === 'scan' ? 'text-white' : 'text-gray-600'}`} style={{ backgroundColor: activeTab === 'scan' ? brand.color : 'transparent' }}>Scanner</button>
+        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold ${activeTab === 'history' ? 'text-white' : 'text-gray-600'}`} style={{ backgroundColor: activeTab === 'history' ? brand.color : 'transparent' }}>My History ({servedCards.length})</button>
       </div>
 
       {activeTab === 'scan' && (
         <>
           {status === 'idle' && (
             <div className="text-center flex flex-col gap-4 w-full max-w-sm">
-              <button onClick={handleStartScan} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
+              <button onClick={handleStartScan} style={{ backgroundColor: brand.color }} className="text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
                 Start Scanning
               </button>
               
@@ -253,7 +269,7 @@ export default function VendorScanner() {
                 <label className="block text-sm font-bold text-gray-700 mb-2">Card Damaged? Type it:</label>
                 <div className="flex gap-2">
                   <input type="text" placeholder="e.g. A7B9C2K4" value={manualCode} onChange={e => setManualCode(e.target.value)} className="flex-1 border p-2 rounded text-gray-900 font-mono uppercase text-center font-bold tracking-widest" />
-                  <button type="submit" className="bg-gray-800 text-white font-bold px-4 rounded hover:bg-gray-900">Serve</button>
+                  <button type="submit" style={{ backgroundColor: brand.color }} className="text-white font-bold px-4 rounded">Serve</button>
                 </div>
               </form>
 
@@ -312,7 +328,6 @@ export default function VendorScanner() {
         </div>
       )}
 
-      {/* Success/Error Full Screens */}
       {status === 'success' && (
         <div className="fixed inset-0 bg-green-500 flex flex-col items-center justify-center text-white text-center p-6 z-50">
           <h1 className="text-6xl font-bold mb-4">SUCCESS</h1>
@@ -328,7 +343,6 @@ export default function VendorScanner() {
           <button onClick={() => { setStatus('idle'); setMessage(''); }} className="mt-12 bg-white text-red-600 px-8 py-4 rounded-lg font-bold text-xl">Try Again</button>
         </div>
       )}
-
     </div>
   )
 }

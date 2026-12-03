@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 
 type Vendor = { id: string; username: string; status: string; setup_code: string; plain_password: string; device_token: string }
-type Card = { id: string; card_id: string; status: string; vendors: { username: string } | null }
-type Settings = { valid_from: string; valid_until: string }
+type Card = { id: string; card_id: string; status: string; redeemed_at: string; vendors: { username: string } | null }
+type Settings = { valid_from: string; valid_until: string; app_name: string; logo_url: string; primary_color: string }
 type Flag = { id: string; reason: string; status: string; created_at: string; cards: { card_id: string, manual_code: string }; vendors: { username: string } }
 
 export default function AdminDashboard() {
@@ -20,6 +20,11 @@ export default function AdminDashboard() {
   const [searchTerm, setSearchTerm] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+  
+  // Branding states
+  const [appName, setAppName] = useState('')
+  const [logoUrl, setLogoUrl] = useState('')
+  const [primaryColor, setPrimaryColor] = useState('#2563eb')
 
   async function fetchData() {
     try {
@@ -39,6 +44,9 @@ export default function AdminDashboard() {
         setSettings(data.settings)
         setStartDate(data.settings.valid_from ? data.settings.valid_from.split('T')[0] : '')
         setEndDate(data.settings.valid_until ? data.settings.valid_until.split('T')[0] : '')
+        setAppName(data.settings.app_name || 'Convo Meal Ticket')
+        setLogoUrl(data.settings.logo_url || '')
+        setPrimaryColor(data.settings.primary_color || '#2563eb')
       }
       setIsAuthenticated(true)
       setPinError('')
@@ -63,14 +71,37 @@ export default function AdminDashboard() {
     const res = await fetch('/api/admin/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
-      body: JSON.stringify({ valid_from: isoStart, valid_until: isoEnd })
+      body: JSON.stringify({ 
+        valid_from: isoStart, valid_until: isoEnd,
+        app_name: appName, logo_url: logoUrl, primary_color: primaryColor 
+      })
     })
     if (res.ok) {
-      alert("Event dates updated successfully!")
+      alert("Settings updated successfully!")
       fetchData()
     } else {
-      alert("Failed to update dates")
+      alert("Failed to update settings")
     }
+  }
+
+  function exportCSV() {
+    const headers = ['Card ID', 'Vendor', 'Status', 'Time Served']
+    const rows = cards.map(c => [
+      c.card_id, 
+      c.vendors?.username || 'Unknown', 
+      c.status.toUpperCase(), 
+      c.redeemed_at ? new Date(c.redeemed_at).toLocaleString() : 'N/A'
+    ])
+    
+    // Add BOM so Excel reads UTF-8 correctly
+    const csvContent = "\uFEFF" + [headers.join(','), ...rows.map(e => e.join(','))].join('\n')
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.setAttribute("href", url)
+    link.setAttribute("download", `convo_report_${new Date().toISOString().split('T')[0]}.csv`)
+    document.body.appendChild(link)
+    link.click()
   }
 
   async function updateVendorStatus(vendorId: string, newStatus: string) {
@@ -98,8 +129,7 @@ export default function AdminDashboard() {
 
   async function toggleCardStatus(cardId: string, currentStatus: string) {
     const newStatus = currentStatus === 'redeemed' ? 'unused' : 'redeemed'
-    const confirmMsg = newStatus === 'redeemed' ? "Manually serve this card?" : "Mark this card as UNUSED?"
-    if (!confirm(confirmMsg)) return
+    if (!confirm(newStatus === 'redeemed' ? "Manually serve this card?" : "Mark this card as UNUSED?")) return
 
     await fetch('/api/admin/manual-serve', {
       method: 'POST',
@@ -121,7 +151,6 @@ export default function AdminDashboard() {
 
   async function resetEvent() {
     if (!confirm("🚨 WARNING: This will mark ALL cards as UNUSED and erase all test scans. Are you absolutely sure?")) return
-    
     const res = await fetch('/api/admin/reset-event', {
       method: 'POST',
       headers: { 'x-admin-pin': pin }
@@ -170,14 +199,14 @@ export default function AdminDashboard() {
   return (
     <div className="p-8 max-w-7xl mx-auto text-gray-800">
       <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold">Convo Master Dashboard</h1>
+        <h1 className="text-3xl font-bold">{appName} - Master Dashboard</h1>
         <div className="flex gap-4">
+          <button onClick={exportCSV} className="text-sm bg-green-100 text-green-700 px-3 py-1 rounded font-bold hover:bg-green-200">Export CSV</button>
           <button onClick={resetEvent} className="text-sm bg-red-100 text-red-700 px-3 py-1 rounded font-bold hover:bg-red-200">Reset Event Data</button>
           <button onClick={() => { setIsAuthenticated(false); setPin(''); }} className="text-sm text-gray-500 underline">Lock Dashboard</button>
         </div>
       </div>
 
-      {/* FLAGGED CARDS SECTION */}
       {pendingFlags.length > 0 && (
         <div className="bg-red-50 border border-red-200 p-6 rounded-lg shadow-sm mb-8">
           <h2 className="text-xl font-bold text-red-800 mb-4">⚠️ Flagged Cards ({pendingFlags.length})</h2>
@@ -208,16 +237,37 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      <div className="bg-white border p-6 rounded-lg shadow-sm mb-8 flex flex-col md:flex-row items-end gap-4">
-        <div className="flex-1">
-          <label className="block text-sm font-bold text-gray-700 mb-1">Event Start Date</label>
-          <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
+      {/* SETTINGS SECTION */}
+      <div className="bg-white border p-6 rounded-lg shadow-sm mb-8 space-y-4">
+        <h2 className="text-lg font-bold border-b pb-2">Event & App Settings</h2>
+        
+        <div className="flex flex-col md:flex-row gap-4">
+          <div className="flex-1">
+            <label className="block text-sm font-bold text-gray-700 mb-1">App Name</label>
+            <input type="text" value={appName} onChange={e => setAppName(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
+          </div>
+          <div className="flex-1">
+            <label className="block text-sm font-bold text-gray-700 mb-1">Logo URL (Optional)</label>
+            <input type="text" value={logoUrl} onChange={e => setLogoUrl(e.target.value)} placeholder="https://..." className="w-full border p-2 rounded text-gray-900" />
+          </div>
+          <div className="w-32">
+            <label className="block text-sm font-bold text-gray-700 mb-1">Brand Color</label>
+            <input type="color" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} className="w-full h-10 border p-1 rounded cursor-pointer" />
+          </div>
         </div>
-        <div className="flex-1">
-          <label className="block text-sm font-bold text-gray-700 mb-1">Event End Date</label>
-          <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
+
+        <div className="flex flex-col md:flex-row gap-4">
+          <div className="flex-1">
+            <label className="block text-sm font-bold text-gray-700 mb-1">Event Start Date</label>
+            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
+          </div>
+          <div className="flex-1">
+            <label className="block text-sm font-bold text-gray-700 mb-1">Event End Date</label>
+            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
+          </div>
         </div>
-        <button onClick={saveSettings} className="bg-gray-800 text-white font-bold py-2 px-6 rounded hover:bg-gray-900 h-[42px]">Save Dates</button>
+        
+        <button onClick={saveSettings} className="bg-gray-800 text-white font-bold py-2 px-6 rounded hover:bg-gray-900 w-full md:w-auto mt-2">Save All Settings</button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
