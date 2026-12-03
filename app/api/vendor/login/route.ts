@@ -15,7 +15,6 @@ export async function POST(req: Request) {
 
     // --- FIRST TIME SETUP ---
     if (setupCode) {
-      // 1. Find the account using the setup code
       const { data: vendor, error } = await supabaseAdmin
         .from('vendors')
         .select('*')
@@ -30,7 +29,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: "This code has already been used." })
       }
 
-      // 2. Check if the requested new username is already taken
       const { data: existingName } = await supabaseAdmin
         .from('vendors')
         .select('id')
@@ -41,16 +39,29 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: "That username is already taken. Please choose another." })
       }
 
-      // 3. Save their new custom username, password, and lock it
       const { error: updateError } = await supabaseAdmin.from('vendors').update({ 
-          username: username, // Their new custom name!
+          username: username, 
           password_hash: hashPassword(password), 
           plain_password: password,
-          setup_code: null, // Burn the setup code
+          setup_code: null, 
           status: 'pending_approval' 
         }).eq('id', vendor.id)
 
       if (updateError) throw updateError
+
+      // --- SEND TELEGRAM NOTIFICATION TO ADMIN ---
+      if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID) {
+        await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: process.env.TELEGRAM_CHAT_ID,
+            text: `🚨 *New Vendor Request*\n\nVendor *${username}* has set their password and is waiting for your approval.\n\nGo to your Master Dashboard to approve them.`,
+            parse_mode: 'Markdown'
+          })
+        }).catch(err => console.log("Telegram error", err))
+      }
+
       return NextResponse.json({ success: true, message: "Account setup complete." })
     }
 
