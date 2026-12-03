@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 type Vendor = { id: string; username: string; status: string; setup_code: string; plain_password: string; device_token: string }
 type Card = { id: string; card_id: string; status: string; vendors: { username: string } | null }
 type Settings = { valid_from: string; valid_until: string }
+type Flag = { id: string; reason: string; status: string; created_at: string; cards: { card_id: string, manual_code: string }; vendors: { username: string } }
 
 export default function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
@@ -13,6 +14,7 @@ export default function AdminDashboard() {
   const [vendors, setVendors] = useState<Vendor[]>([])
   const [cards, setCards] = useState<Card[]>([])
   const [settings, setSettings] = useState<Settings | null>(null)
+  const [flags, setFlags] = useState<Flag[]>([])
   const [loading, setLoading] = useState(false)
   
   const [searchTerm, setSearchTerm] = useState('')
@@ -32,6 +34,7 @@ export default function AdminDashboard() {
       const data = await res.json()
       if (data.vendors) setVendors(data.vendors)
       if (data.cards) setCards(data.cards)
+      if (data.flags) setFlags(data.flags)
       if (data.settings) {
         setSettings(data.settings)
         setStartDate(data.settings.valid_from ? data.settings.valid_from.split('T')[0] : '')
@@ -106,6 +109,16 @@ export default function AdminDashboard() {
     fetchData()
   }
 
+  async function resolveFlag(flagId: string) {
+    if (!confirm("Mark this issue as resolved?")) return
+    await fetch('/api/admin/resolve-flag', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+      body: JSON.stringify({ flagId })
+    })
+    fetchData()
+  }
+
   async function resetEvent() {
     if (!confirm("🚨 WARNING: This will mark ALL cards as UNUSED and erase all test scans. Are you absolutely sure?")) return
     
@@ -147,8 +160,8 @@ export default function AdminDashboard() {
 
   const redeemedCount = cards.filter(c => c.status === 'redeemed').length
   const pendingVendors = vendors.filter(v => v.status === 'pending_approval')
+  const pendingFlags = flags.filter(f => f.status === 'pending')
   
-  // Filter cards for the table search
   const filteredCards = cards.filter(c => 
     c.card_id.toLowerCase().includes(searchTerm.toLowerCase()) || 
     (c.vendors?.username || '').toLowerCase().includes(searchTerm.toLowerCase())
@@ -163,6 +176,37 @@ export default function AdminDashboard() {
           <button onClick={() => { setIsAuthenticated(false); setPin(''); }} className="text-sm text-gray-500 underline">Lock Dashboard</button>
         </div>
       </div>
+
+      {/* FLAGGED CARDS SECTION */}
+      {pendingFlags.length > 0 && (
+        <div className="bg-red-50 border border-red-200 p-6 rounded-lg shadow-sm mb-8">
+          <h2 className="text-xl font-bold text-red-800 mb-4">⚠️ Flagged Cards ({pendingFlags.length})</h2>
+          <table className="w-full text-left border-collapse bg-white rounded overflow-hidden shadow-sm">
+            <thead className="bg-red-100">
+              <tr>
+                <th className="p-3 border-b text-red-900">Card ID</th>
+                <th className="p-3 border-b text-red-900">Manual Code</th>
+                <th className="p-3 border-b text-red-900">Reported By</th>
+                <th className="p-3 border-b text-red-900">Reason</th>
+                <th className="p-3 border-b text-red-900 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pendingFlags.map(f => (
+                <tr key={f.id} className="border-b">
+                  <td className="p-3 font-mono font-bold">{f.cards?.card_id}</td>
+                  <td className="p-3 font-mono text-sm">{f.cards?.manual_code}</td>
+                  <td className="p-3">{f.vendors?.username}</td>
+                  <td className="p-3 text-sm text-red-700 font-medium">{f.reason}</td>
+                  <td className="p-3 text-center">
+                    <button onClick={() => resolveFlag(f.id)} className="bg-red-600 text-white px-3 py-1 rounded text-sm font-bold hover:bg-red-700">Resolve</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="bg-white border p-6 rounded-lg shadow-sm mb-8 flex flex-col md:flex-row items-end gap-4">
         <div className="flex-1">
@@ -246,11 +290,7 @@ export default function AdminDashboard() {
 
       <div className="flex justify-between items-end mb-4">
         <h2 className="text-xl font-bold">All 120 Cards Status</h2>
-        <input 
-          type="text" placeholder="Search Card ID..." 
-          value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)}
-          className="border p-2 rounded text-sm w-64 text-gray-900"
-        />
+        <input type="text" placeholder="Search Card ID..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="border p-2 rounded text-sm w-64 text-gray-900" />
       </div>
       
       <div className="border rounded-lg overflow-hidden shadow-sm bg-white max-h-[500px] overflow-y-auto">
@@ -274,10 +314,7 @@ export default function AdminDashboard() {
                   </span>
                 </td>
                 <td className="p-3 text-center">
-                  <button 
-                    onClick={() => toggleCardStatus(card.id, card.status)}
-                    className={`text-xs font-bold px-2 py-1 rounded border ${card.status === 'redeemed' ? 'border-red-300 text-red-600 hover:bg-red-50' : 'border-green-300 text-green-600 hover:bg-green-50'}`}
-                  >
+                  <button onClick={() => toggleCardStatus(card.id, card.status)} className={`text-xs font-bold px-2 py-1 rounded border ${card.status === 'redeemed' ? 'border-red-300 text-red-600 hover:bg-red-50' : 'border-green-300 text-green-600 hover:bg-green-50'}`}>
                     {card.status === 'redeemed' ? 'Mark Unused' : 'Serve Now'}
                   </button>
                 </td>

@@ -12,9 +12,13 @@ export default function VendorScanner() {
   const [torchOn, setTorchOn] = useState(false)
   const audioCtxRef = useRef<AudioContext | null>(null)
   
-  // Offline states
   const [isOnline, setIsOnline] = useState(true)
   const [offlineCards, setOfflineCards] = useState<any[]>([])
+  
+  // Navigation & Flag states
+  const [activeTab, setActiveTab] = useState<'scan' | 'history'>('scan')
+  const [flagCode, setFlagCode] = useState('')
+  const [flagReason, setFlagReason] = useState('')
 
   useEffect(() => {
     const id = localStorage.getItem('vendor_id')
@@ -26,14 +30,12 @@ export default function VendorScanner() {
       loadOfflineCards(id)
     }
 
-    // Monitor internet connection
     const handleOnline = () => { setIsOnline(true); syncQueue(); }
     const handleOffline = () => setIsOnline(false)
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
     setIsOnline(navigator.onLine)
 
-    // Sync every 10 seconds in the background
     const interval = setInterval(syncQueue, 10000)
     return () => {
       window.removeEventListener('online', handleOnline)
@@ -42,7 +44,6 @@ export default function VendorScanner() {
     }
   }, [])
 
-  // Fetch cards from DB and save to localStorage
   async function loadOfflineCards(id: string) {
     try {
       const res = await fetch('/api/vendor/cards', {
@@ -52,17 +53,21 @@ export default function VendorScanner() {
       })
       const data = await res.json()
       if (data.success) {
-        localStorage.setItem('offline_cards', JSON.stringify(data.cards))
-        setOfflineCards(data.cards)
+        // Merge new data with local redeemed_at times if they exist
+        const existing = JSON.parse(localStorage.getItem('offline_cards') || '[]')
+        const merged = data.cards.map((newCard: any) => {
+          const old = existing.find((e: any) => e.id === newCard.id)
+          return old && old.status === 'redeemed' ? { ...newCard, status: 'redeemed', redeemed_at: old.redeemed_at } : newCard
+        })
+        localStorage.setItem('offline_cards', JSON.stringify(merged))
+        setOfflineCards(merged)
       }
     } catch (err) {
-      // If network fails, load the old saved cards from memory
       const saved = localStorage.getItem('offline_cards')
       if (saved) setOfflineCards(JSON.parse(saved))
     }
   }
 
-  // Send queued scans to the database
   async function syncQueue() {
     if (!navigator.onLine) return
     const queue = JSON.parse(localStorage.getItem('sync_queue') || '[]')
@@ -74,13 +79,9 @@ export default function VendorScanner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ queue, vendor_id: vendorId })
       })
-      // Clear queue on success
       localStorage.setItem('sync_queue', JSON.stringify([]))
-      // Refresh offline cards
       if (vendorId) loadOfflineCards(vendorId)
-    } catch (err) {
-      console.log("Sync failed, will try again")
-    }
+    } catch (err) {}
   }
 
   function playSound(type: 'success' | 'error') {
@@ -113,47 +114,57 @@ export default function VendorScanner() {
   }
 
   async function verifyCard(inputToken: string) {
-    // 1. Check the phone's offline memory first!
     const currentCards = JSON.parse(localStorage.getItem('offline_cards') || '[]')
     
-    // Find the card by Token (QR) or Manual Code
     const card = currentCards.find((c: any) => 
       c.token === inputToken || c.manual_code === inputToken.toUpperCase()
     )
 
     if (!card) {
-      playSound('error')
-      setStatus('error')
-      setMessage("Invalid Card (Not yours or not found)")
+      playSound('error'); setStatus('error'); setMessage("Invalid Card (Not yours or not found)")
       return
     }
-
     if (card.status === 'redeemed') {
-      playSound('error')
-      setStatus('error')
-      setMessage("ALREADY SERVED")
+      playSound('error'); setStatus('error'); setMessage("ALREADY SERVED")
       return
     }
 
-    // 2. Mark it as used locally
+    const now = new Date().toISOString()
     const updatedCards = currentCards.map((c: any) => 
-      c.id === card.id ? { ...c, status: 'redeemed' } : c
+      c.id === card.id ? { ...c, status: 'redeemed', redeemed_at: now } : c
     )
     localStorage.setItem('offline_cards', JSON.stringify(updatedCards))
     setOfflineCards(updatedCards)
 
-    // 3. Add to Sync Queue
     const queue = JSON.parse(localStorage.getItem('sync_queue') || '[]')
-    queue.push({ card_id: card.id, redeemed_at: new Date().toISOString() })
+    queue.push({ card_id: card.id, redeemed_at: now })
     localStorage.setItem('sync_queue', JSON.stringify(queue))
 
-    // 4. Turn green instantly
-    playSound('success')
-    setStatus('success')
-    setMessage(`SERVED: ${card.card_id}`)
-
-    // 5. Try to sync in the background
+    playSound('success'); setStatus('success'); setMessage(`SERVED: ${card.card_id}`)
     syncQueue()
+  }
+
+  async function handleFlagSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!flagCode.trim()) return
+    if (!confirm("Report this card as having issues?")) return
+
+    try {
+      const res = await fetch('/api/vendor/flag', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ manual_code: flagCode, vendor_id: vendorId, reason: flagReason })
+      })
+      const data = await res.json()
+      if (data.success) {
+        alert("Issue reported to Admin successfully!")
+        setFlagCode(''); setFlagReason('')
+      } else {
+        alert(data.error)
+      }
+    } catch (err) {
+      alert("Network error. Try again.")
+    }
   }
 
   async function toggleTorch() {
@@ -167,17 +178,13 @@ export default function VendorScanner() {
         })
         setTorchOn(!torchOn)
       }
-    } catch (err) {
-      alert("Flashlight not supported.")
-    }
+    } catch (err) { alert("Flashlight not supported.") }
   }
 
   function handleManualSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!manualCode.trim()) return
-    if (scannerRef.current && scannerRef.current.isScanning) {
-      scannerRef.current.stop().catch(console.error)
-    }
+    if (scannerRef.current && scannerRef.current.isScanning) scannerRef.current.stop().catch(console.error)
     verifyCard(manualCode.trim())
     setManualCode('')
   }
@@ -208,57 +215,104 @@ export default function VendorScanner() {
       },
       () => {}
     ).catch((err) => {
-      setStatus('error')
-      setMessage("Camera error. Ensure you allowed camera access.")
+      setStatus('error'); setMessage("Camera error. Ensure you allowed camera access.")
     })
     return () => { if (scanner.isScanning) scanner.stop().catch(console.error) }
   }, [status])
 
   if (status === 'loading') return <div className="p-10 text-center text-xl font-bold text-gray-800">Checking login...</div>
 
+  // Filter served cards for history
+  const servedCards = offlineCards
+    .filter((c: any) => c.status === 'redeemed')
+    .sort((a: any, b: any) => new Date(b.redeemed_at).getTime() - new Date(a.redeemed_at).getTime())
+
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4">
+    <div className="min-h-screen bg-gray-100 flex flex-col items-center pt-10 px-4 pb-4">
       
       {/* Connection Status Banner */}
       <div className={`fixed top-0 left-0 right-0 text-center py-1 text-xs font-bold text-white z-50 ${isOnline ? 'bg-green-600' : 'bg-red-600'}`}>
-        {isOnline ? 'ONLINE (Syncing...)' : 'OFFLINE MODE (Saved to phone)'}
+        {isOnline ? 'ONLINE' : 'OFFLINE MODE'}
       </div>
 
-      {status === 'idle' && (
-        <div className="text-center flex flex-col gap-4 w-full max-w-sm mt-6">
-          <button onClick={handleStartScan} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
-            Start Scanning
-          </button>
-          
-          <form onSubmit={handleManualSubmit} className="mt-8 bg-white p-4 rounded-xl shadow-sm border">
-            <label className="block text-sm font-bold text-gray-700 mb-2">Card Damaged? Type it:</label>
-            <div className="flex gap-2">
-              <input 
-                type="text" placeholder="e.g. A7B9C2K4" value={manualCode}
-                onChange={e => setManualCode(e.target.value)}
-                className="flex-1 border p-2 rounded text-gray-900 font-mono uppercase text-center font-bold tracking-widest"
-              />
-              <button type="submit" className="bg-gray-800 text-white font-bold px-4 rounded hover:bg-gray-900">Serve</button>
-            </div>
-          </form>
+      {/* Tabs */}
+      <div className="flex bg-white rounded-lg shadow-sm mb-6 w-full max-w-sm overflow-hidden">
+        <button onClick={() => setActiveTab('scan')} className={`flex-1 py-3 font-bold ${activeTab === 'scan' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>Scanner</button>
+        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold ${activeTab === 'history' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>My History ({servedCards.length})</button>
+      </div>
 
-          <button onClick={handleLogout} className="text-red-500 font-medium underline mt-8">Log Out</button>
-        </div>
+      {activeTab === 'scan' && (
+        <>
+          {status === 'idle' && (
+            <div className="text-center flex flex-col gap-4 w-full max-w-sm">
+              <button onClick={handleStartScan} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
+                Start Scanning
+              </button>
+              
+              <form onSubmit={handleManualSubmit} className="mt-4 bg-white p-4 rounded-xl shadow-sm border">
+                <label className="block text-sm font-bold text-gray-700 mb-2">Card Damaged? Type it:</label>
+                <div className="flex gap-2">
+                  <input type="text" placeholder="e.g. A7B9C2K4" value={manualCode} onChange={e => setManualCode(e.target.value)} className="flex-1 border p-2 rounded text-gray-900 font-mono uppercase text-center font-bold tracking-widest" />
+                  <button type="submit" className="bg-gray-800 text-white font-bold px-4 rounded hover:bg-gray-900">Serve</button>
+                </div>
+              </form>
+
+              <form onSubmit={handleFlagSubmit} className="mt-2 bg-red-50 p-4 rounded-xl shadow-sm border border-red-200 text-left">
+                <label className="block text-sm font-bold text-red-800 mb-2">Report Broken Card:</label>
+                <input type="text" placeholder="Card Code (e.g. A7B9C2K4)" value={flagCode} onChange={e => setFlagCode(e.target.value)} className="w-full border p-2 rounded text-gray-900 font-mono uppercase mb-2" />
+                <input type="text" placeholder="Reason (e.g. Won't scan)" value={flagReason} onChange={e => setFlagReason(e.target.value)} className="w-full border p-2 rounded text-gray-900 mb-2" />
+                <button type="submit" className="w-full bg-red-600 text-white font-bold py-2 rounded hover:bg-red-700">Flag to Admin</button>
+              </form>
+
+              <button onClick={handleLogout} className="text-red-500 font-medium underline mt-4">Log Out</button>
+            </div>
+          )}
+
+          {status === 'scanning' && (
+            <div className="w-full max-w-md bg-white p-4 rounded-xl shadow-lg relative">
+              <h2 className="text-xl font-bold mb-4 text-center text-gray-800">Point camera at QR Code</h2>
+              <div id="reader" className="w-full"></div>
+              <div className="flex gap-2 mt-4">
+                <button onClick={() => setStatus('idle')} className="flex-1 bg-gray-300 text-gray-800 py-3 rounded-lg font-bold">Cancel</button>
+                <button onClick={toggleTorch} className="flex-1 bg-yellow-400 text-yellow-900 py-3 rounded-lg font-bold flex items-center justify-center gap-2">
+                  {torchOn ? 'Turn Off Light' : 'Flashlight'}
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
 
-      {status === 'scanning' && (
-        <div className="w-full max-w-md bg-white p-4 rounded-xl shadow-lg relative mt-6">
-          <h2 className="text-xl font-bold mb-4 text-center text-gray-800">Point camera at QR Code</h2>
-          <div id="reader" className="w-full"></div>
-          <div className="flex gap-2 mt-4">
-            <button onClick={() => setStatus('idle')} className="flex-1 bg-gray-300 text-gray-800 py-3 rounded-lg font-bold">Cancel</button>
-            <button onClick={toggleTorch} className="flex-1 bg-yellow-400 text-yellow-900 py-3 rounded-lg font-bold flex items-center justify-center gap-2">
-              {torchOn ? 'Turn Off Light' : 'Flashlight'}
-            </button>
+      {activeTab === 'history' && (
+        <div className="w-full max-w-md bg-white rounded-xl shadow-sm border overflow-hidden">
+          <div className="max-h-[60vh] overflow-y-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-gray-100 sticky top-0">
+                <tr>
+                  <th className="p-3 border-b text-sm text-gray-700">Card ID</th>
+                  <th className="p-3 border-b text-sm text-gray-700">Time Served</th>
+                </tr>
+              </thead>
+              <tbody>
+                {servedCards.length === 0 ? (
+                  <tr><td colSpan={2} className="p-4 text-center text-gray-500">No cards served yet.</td></tr>
+                ) : (
+                  servedCards.map((card: any) => (
+                    <tr key={card.id} className="border-b hover:bg-gray-50">
+                      <td className="p-3 font-mono text-sm">{card.card_id}</td>
+                      <td className="p-3 text-sm text-gray-600">
+                        {card.redeemed_at ? new Date(card.redeemed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Syncing...'}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
+      {/* Success/Error Full Screens */}
       {status === 'success' && (
         <div className="fixed inset-0 bg-green-500 flex flex-col items-center justify-center text-white text-center p-6 z-50">
           <h1 className="text-6xl font-bold mb-4">SUCCESS</h1>

@@ -15,10 +15,16 @@ export async function GET(req: Request) {
   const { data: vendors, error: vError } = await supabaseAdmin.from('vendors').select('*')
   const { data: cards, error: cError } = await supabaseAdmin.from('cards').select('*, vendors(username)').order('card_id')
   const { data: settings, error: sError } = await supabaseAdmin.from('settings').select('*').eq('id', 1).single()
+  
+  // Fetch the flags!
+  const { data: flags, error: fError } = await supabaseAdmin
+    .from('card_flags')
+    .select('*, cards(card_id, manual_code), vendors(username)')
+    .order('created_at', { ascending: false })
 
-  if (vError || cError || sError) {
+  if (vError || cError || sError || fError) {
     return NextResponse.json({ error: 'Failed to fetch data' }, { status: 500 })
   }
 
-  return NextResponse.json({ vendors, cards, settings })
+  return NextResponse.json({ vendors, cards, settings, flags })
 }
