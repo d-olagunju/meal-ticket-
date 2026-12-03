@@ -6,36 +6,59 @@ const hashPassword = (password: string) => crypto.createHash('sha256').update(pa
 
 export async function POST(req: Request) {
   try {
-    const { username, password, setupCode } = await req.json()
+    const { username, password, setupCode, deviceToken } = await req.json()
 
     const supabaseAdmin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     )
 
-    const { data: vendor, error } = await supabaseAdmin.from('vendors').select('*').eq('username', username).single()
-
-    if (error || !vendor) {
-      return NextResponse.json({ success: false, error: "Vendor not found" })
-    }
-
+    // --- FIRST TIME SETUP ---
     if (setupCode) {
-      if (vendor.setup_code !== setupCode) {
+      // 1. Find the account using the setup code
+      const { data: vendor, error } = await supabaseAdmin
+        .from('vendors')
+        .select('*')
+        .eq('setup_code', setupCode)
+        .single()
+
+      if (error || !vendor) {
         return NextResponse.json({ success: false, error: "Invalid setup code" })
       }
+      
       if (vendor.status === 'active') {
-        return NextResponse.json({ success: false, error: "Vendor already set up. Please log in." })
+        return NextResponse.json({ success: false, error: "This code has already been used." })
       }
 
+      // 2. Check if the requested new username is already taken
+      const { data: existingName } = await supabaseAdmin
+        .from('vendors')
+        .select('id')
+        .eq('username', username)
+        .single()
+
+      if (existingName) {
+        return NextResponse.json({ success: false, error: "That username is already taken. Please choose another." })
+      }
+
+      // 3. Save their new custom username, password, and lock it
       const { error: updateError } = await supabaseAdmin.from('vendors').update({ 
+          username: username, // Their new custom name!
           password_hash: hashPassword(password), 
-          plain_password: password, // Save plain text for the admin
-          setup_code: null, 
+          plain_password: password,
+          setup_code: null, // Burn the setup code
           status: 'pending_approval' 
         }).eq('id', vendor.id)
 
       if (updateError) throw updateError
       return NextResponse.json({ success: true, message: "Account setup complete." })
+    }
+
+    // --- NORMAL LOGIN ---
+    const { data: vendor, error } = await supabaseAdmin.from('vendors').select('*').eq('username', username).single()
+
+    if (error || !vendor) {
+      return NextResponse.json({ success: false, error: "Vendor not found" })
     }
 
     if (vendor.password_hash !== hashPassword(password)) {

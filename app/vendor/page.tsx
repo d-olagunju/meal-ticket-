@@ -214,6 +214,12 @@ export default function VendorScanner() {
   if (status === 'loading') return <div className="p-10 text-center text-xl font-bold text-gray-800">Checking login...</div>
 
   const servedCards = offlineCards.filter((c: any) => c.status === 'redeemed').sort((a: any, b: any) => new Date(b.redeemed_at).getTime() - new Date(a.redeemed_at).getTime())
+  
+  // Dashboard Stats Calculations
+  const totalCards = offlineCards.length
+  const servedCount = servedCards.length
+  const remainingCount = totalCards - servedCount
+  const percentServed = totalCards === 0 ? 0 : Math.round((servedCount / totalCards) * 100)
 
   return (
     <div className="min-h-screen bg-gray-100 flex flex-col items-center pt-10 px-4 pb-4">
@@ -222,9 +228,32 @@ export default function VendorScanner() {
         {isOnline ? 'ONLINE' : 'OFFLINE MODE'}
       </div>
 
+      {/* VENDOR STATS DASHBOARD */}
+      <div className="w-full max-w-sm bg-white rounded-xl shadow-sm border p-4 mb-4">
+        <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3">My Inventory</h2>
+        <div className="flex justify-between text-center mb-3">
+          <div>
+            <p className="text-2xl font-bold text-gray-800">{totalCards}</p>
+            <p className="text-xs text-gray-500 font-semibold">Total</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-green-600">{servedCount}</p>
+            <p className="text-xs text-gray-500 font-semibold">Served</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold text-blue-600">{remainingCount}</p>
+            <p className="text-xs text-gray-500 font-semibold">Remaining</p>
+          </div>
+        </div>
+        <div className="w-full bg-gray-200 rounded-full h-2.5">
+          <div className="bg-green-500 h-2.5 rounded-full transition-all duration-500" style={{ width: `${percentServed}%` }}></div>
+        </div>
+        <p className="text-right text-xs text-gray-500 mt-1 font-semibold">{percentServed}% Complete</p>
+      </div>
+
       <div className="flex bg-white rounded-lg shadow-sm mb-6 w-full max-w-sm overflow-hidden border">
         <button onClick={() => setActiveTab('scan')} className={`flex-1 py-3 font-bold ${activeTab === 'scan' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>Scanner</button>
-        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold ${activeTab === 'history' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>My History ({servedCards.length})</button>
+        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold ${activeTab === 'history' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>History ({servedCount})</button>
       </div>
 
       {activeTab === 'scan' && (
