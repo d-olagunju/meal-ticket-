@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 
 type Vendor = { id: string; username: string; status: string; setup_code: string; plain_password: string; device_token: string }
 type Card = { id: string; card_id: string; status: string; redeemed_at: string; vendors: { username: string } | null }
-type Settings = { valid_from: string; valid_until: string; app_name: string; logo_url: string; primary_color: string }
+type Settings = { valid_from: string; valid_until: string }
 type Flag = { id: string; reason: string; status: string; created_at: string; cards: { card_id: string, manual_code: string }; vendors: { username: string } }
 
 export default function AdminDashboard() {
@@ -20,11 +20,6 @@ export default function AdminDashboard() {
   const [searchTerm, setSearchTerm] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
-  
-  // Branding states
-  const [appName, setAppName] = useState('')
-  const [logoUrl, setLogoUrl] = useState('')
-  const [primaryColor, setPrimaryColor] = useState('#2563eb')
 
   async function fetchData() {
     try {
@@ -44,9 +39,6 @@ export default function AdminDashboard() {
         setSettings(data.settings)
         setStartDate(data.settings.valid_from ? data.settings.valid_from.split('T')[0] : '')
         setEndDate(data.settings.valid_until ? data.settings.valid_until.split('T')[0] : '')
-        setAppName(data.settings.app_name || 'Convo Meal Ticket')
-        setLogoUrl(data.settings.logo_url || '')
-        setPrimaryColor(data.settings.primary_color || '#2563eb')
       }
       setIsAuthenticated(true)
       setPinError('')
@@ -71,16 +63,13 @@ export default function AdminDashboard() {
     const res = await fetch('/api/admin/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
-      body: JSON.stringify({ 
-        valid_from: isoStart, valid_until: isoEnd,
-        app_name: appName, logo_url: logoUrl, primary_color: primaryColor 
-      })
+      body: JSON.stringify({ valid_from: isoStart, valid_until: isoEnd })
     })
     if (res.ok) {
-      alert("Settings updated successfully!")
+      alert("Event dates updated successfully!")
       fetchData()
     } else {
-      alert("Failed to update settings")
+      alert("Failed to update dates")
     }
   }
 
@@ -92,8 +81,6 @@ export default function AdminDashboard() {
       c.status.toUpperCase(), 
       c.redeemed_at ? new Date(c.redeemed_at).toLocaleString() : 'N/A'
     ])
-    
-    // Add BOM so Excel reads UTF-8 correctly
     const csvContent = "\uFEFF" + [headers.join(','), ...rows.map(e => e.join(','))].join('\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
@@ -199,7 +186,7 @@ export default function AdminDashboard() {
   return (
     <div className="p-8 max-w-7xl mx-auto text-gray-800">
       <div className="flex justify-between items-center mb-8">
-        <h1 className="text-3xl font-bold">{appName} - Master Dashboard</h1>
+        <h1 className="text-3xl font-bold">Convo Master Dashboard</h1>
         <div className="flex gap-4">
           <button onClick={exportCSV} className="text-sm bg-green-100 text-green-700 px-3 py-1 rounded font-bold hover:bg-green-200">Export CSV</button>
           <button onClick={resetEvent} className="text-sm bg-red-100 text-red-700 px-3 py-1 rounded font-bold hover:bg-red-200">Reset Event Data</button>
@@ -237,37 +224,16 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* SETTINGS SECTION */}
-      <div className="bg-white border p-6 rounded-lg shadow-sm mb-8 space-y-4">
-        <h2 className="text-lg font-bold border-b pb-2">Event & App Settings</h2>
-        
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1">
-            <label className="block text-sm font-bold text-gray-700 mb-1">App Name</label>
-            <input type="text" value={appName} onChange={e => setAppName(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
-          </div>
-          <div className="flex-1">
-            <label className="block text-sm font-bold text-gray-700 mb-1">Logo URL (Optional)</label>
-            <input type="text" value={logoUrl} onChange={e => setLogoUrl(e.target.value)} placeholder="https://..." className="w-full border p-2 rounded text-gray-900" />
-          </div>
-          <div className="w-32">
-            <label className="block text-sm font-bold text-gray-700 mb-1">Brand Color</label>
-            <input type="color" value={primaryColor} onChange={e => setPrimaryColor(e.target.value)} className="w-full h-10 border p-1 rounded cursor-pointer" />
-          </div>
+      <div className="bg-white border p-6 rounded-lg shadow-sm mb-8 flex flex-col md:flex-row items-end gap-4">
+        <div className="flex-1">
+          <label className="block text-sm font-bold text-gray-700 mb-1">Event Start Date</label>
+          <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
         </div>
-
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1">
-            <label className="block text-sm font-bold text-gray-700 mb-1">Event Start Date</label>
-            <input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
-          </div>
-          <div className="flex-1">
-            <label className="block text-sm font-bold text-gray-700 mb-1">Event End Date</label>
-            <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
-          </div>
+        <div className="flex-1">
+          <label className="block text-sm font-bold text-gray-700 mb-1">Event End Date</label>
+          <input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-full border p-2 rounded text-gray-900" />
         </div>
-        
-        <button onClick={saveSettings} className="bg-gray-800 text-white font-bold py-2 px-6 rounded hover:bg-gray-900 w-full md:w-auto mt-2">Save All Settings</button>
+        <button onClick={saveSettings} className="bg-gray-800 text-white font-bold py-2 px-6 rounded hover:bg-gray-900 h-[42px]">Save Dates</button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">

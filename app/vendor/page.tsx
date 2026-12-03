@@ -18,9 +18,6 @@ export default function VendorScanner() {
   const [activeTab, setActiveTab] = useState<'scan' | 'history'>('scan')
   const [flagCode, setFlagCode] = useState('')
   const [flagReason, setFlagReason] = useState('')
-  
-  // Branding state
-  const [brand, setBrand] = useState({ name: 'Convo Meal Ticket', color: '#2563eb', logo: '' })
 
   useEffect(() => {
     const id = localStorage.getItem('vendor_id')
@@ -30,7 +27,6 @@ export default function VendorScanner() {
       setVendorId(id)
       setStatus('idle')
       loadOfflineCards(id)
-      fetchBranding()
     }
 
     const handleOnline = () => { setIsOnline(true); syncQueue(); }
@@ -46,27 +42,6 @@ export default function VendorScanner() {
       clearInterval(interval)
     }
   }, [])
-
-  async function fetchBranding() {
-    try {
-      const res = await fetch('/api/settings')
-      const data = await res.json()
-      if (data.settings) {
-        setBrand({
-          name: data.settings.app_name || 'Convo Meal Ticket',
-          color: data.settings.primary_color || '#2563eb',
-          logo: data.settings.logo_url || ''
-        })
-        localStorage.setItem('brand_settings', JSON.stringify(data.settings))
-      }
-    } catch (err) {
-      const saved = localStorage.getItem('brand_settings')
-      if (saved) {
-        const s = JSON.parse(saved)
-        setBrand({ name: s.app_name, color: s.primary_color, logo: s.logo_url })
-      }
-    }
-  }
 
   async function loadOfflineCards(id: string) {
     try {
@@ -247,21 +222,16 @@ export default function VendorScanner() {
         {isOnline ? 'ONLINE' : 'OFFLINE MODE'}
       </div>
 
-      <div className="w-full max-w-sm flex flex-col items-center mb-6">
-        {brand.logo && <img src={brand.logo} alt="Logo" className="h-16 object-contain mb-2" />}
-        <h1 className="text-2xl font-bold text-gray-800">{brand.name}</h1>
-      </div>
-
       <div className="flex bg-white rounded-lg shadow-sm mb-6 w-full max-w-sm overflow-hidden border">
-        <button onClick={() => setActiveTab('scan')} className={`flex-1 py-3 font-bold ${activeTab === 'scan' ? 'text-white' : 'text-gray-600'}`} style={{ backgroundColor: activeTab === 'scan' ? brand.color : 'transparent' }}>Scanner</button>
-        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold ${activeTab === 'history' ? 'text-white' : 'text-gray-600'}`} style={{ backgroundColor: activeTab === 'history' ? brand.color : 'transparent' }}>My History ({servedCards.length})</button>
+        <button onClick={() => setActiveTab('scan')} className={`flex-1 py-3 font-bold ${activeTab === 'scan' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>Scanner</button>
+        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold ${activeTab === 'history' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>My History ({servedCards.length})</button>
       </div>
 
       {activeTab === 'scan' && (
         <>
           {status === 'idle' && (
             <div className="text-center flex flex-col gap-4 w-full max-w-sm">
-              <button onClick={handleStartScan} style={{ backgroundColor: brand.color }} className="text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
+              <button onClick={handleStartScan} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
                 Start Scanning
               </button>
               
@@ -269,7 +239,7 @@ export default function VendorScanner() {
                 <label className="block text-sm font-bold text-gray-700 mb-2">Card Damaged? Type it:</label>
                 <div className="flex gap-2">
                   <input type="text" placeholder="e.g. A7B9C2K4" value={manualCode} onChange={e => setManualCode(e.target.value)} className="flex-1 border p-2 rounded text-gray-900 font-mono uppercase text-center font-bold tracking-widest" />
-                  <button type="submit" style={{ backgroundColor: brand.color }} className="text-white font-bold px-4 rounded">Serve</button>
+                  <button type="submit" className="bg-gray-800 text-white font-bold px-4 rounded hover:bg-gray-900">Serve</button>
                 </div>
               </form>
 
