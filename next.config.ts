@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  // Allow your phone's IP address to access the dev server
-  allowedDevOrigins: ['192.168.8.101'], 
+  // This tells Next.js not to bundle pdfkit, which fixes the font issue
+  serverExternalPackages: ['pdfkit'], 
 };
 
 export default nextConfig;
