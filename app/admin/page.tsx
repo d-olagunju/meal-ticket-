@@ -91,6 +91,29 @@ export default function AdminDashboard() {
     link.click()
   }
 
+  async function downloadPDF() {
+    try {
+      const res = await fetch('/api/admin/generate-pdf', {
+        method: 'POST',
+        headers: { 'x-admin-pin': pin }
+      })
+      
+      if (!res.ok) throw new Error("Failed to generate PDF")
+
+      // Convert the response to a blob and trigger a download
+      const blob = await res.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'convo_cards.pdf'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    } catch (err) {
+      alert("Error downloading PDF")
+    }
+  }
+
   async function updateVendorStatus(vendorId: string, newStatus: string) {
     await fetch('/api/admin/approve', {
       method: 'POST',
@@ -185,12 +208,13 @@ export default function AdminDashboard() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto text-gray-800">
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <h1 className="text-3xl font-bold">Convo Master Dashboard</h1>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-2">
+          <button onClick={downloadPDF} className="text-sm bg-blue-100 text-blue-700 px-3 py-1 rounded font-bold hover:bg-blue-200">Download Cards PDF</button>
           <button onClick={exportCSV} className="text-sm bg-green-100 text-green-700 px-3 py-1 rounded font-bold hover:bg-green-200">Export CSV</button>
           <button onClick={resetEvent} className="text-sm bg-red-100 text-red-700 px-3 py-1 rounded font-bold hover:bg-red-200">Reset Event Data</button>
-          <button onClick={() => { setIsAuthenticated(false); setPin(''); }} className="text-sm text-gray-500 underline">Lock Dashboard</button>
+          <button onClick={() => { setIsAuthenticated(false); setPin(''); }} className="text-sm text-gray-500 underline ml-2">Lock Dashboard</button>
         </div>
       </div>
 
