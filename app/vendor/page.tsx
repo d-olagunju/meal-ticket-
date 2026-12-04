@@ -215,7 +215,6 @@ export default function VendorScanner() {
 
   const servedCards = offlineCards.filter((c: any) => c.status === 'redeemed').sort((a: any, b: any) => new Date(b.redeemed_at).getTime() - new Date(a.redeemed_at).getTime())
   
-  // Dashboard Stats Calculations
   const totalCards = offlineCards.length
   const servedCount = servedCards.length
   const remainingCount = totalCards - servedCount
@@ -228,7 +227,6 @@ export default function VendorScanner() {
         {isOnline ? 'ONLINE' : 'OFFLINE MODE'}
       </div>
 
-      {/* VENDOR STATS DASHBOARD */}
       <div className="w-full max-w-sm bg-white rounded-xl shadow-sm border p-4 mb-4">
         <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3">My Inventory</h2>
         <div className="flex justify-between text-center mb-3">
@@ -262,6 +260,19 @@ export default function VendorScanner() {
             <div className="text-center flex flex-col gap-4 w-full max-w-sm">
               <button onClick={handleStartScan} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
                 Start Scanning
+              </button>
+              
+              {/* DEMO SIMULATE SCAN BUTTON */}
+              <button 
+                onClick={() => {
+                  if (offlineCards.length > 0) {
+                    const randomCard = offlineCards[Math.floor(Math.random() * offlineCards.length)]
+                    verifyCard(randomCard.token)
+                  }
+                }} 
+                className="text-xs text-blue-500 underline"
+              >
+                (Demo Mode: Click here to simulate a scan without a card)
               </button>
               
               <form onSubmit={handleManualSubmit} className="mt-4 bg-white p-4 rounded-xl shadow-sm border">
