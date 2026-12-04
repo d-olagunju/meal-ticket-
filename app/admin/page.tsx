@@ -98,9 +98,11 @@ export default function AdminDashboard() {
         headers: { 'x-admin-pin': pin }
       })
       
-      if (!res.ok) throw new Error("Failed to generate PDF")
+      if (!res.ok) {
+        const errorText = await res.text()
+        throw new Error(errorText || "Failed to generate PDF")
+      }
 
-      // Convert the response to a blob and trigger a download
       const blob = await res.blob()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -109,8 +111,8 @@ export default function AdminDashboard() {
       document.body.appendChild(a)
       a.click()
       a.remove()
-    } catch (err) {
-      alert("Error downloading PDF")
+    } catch (err: any) {
+      alert("Error downloading PDF: " + err.message)
     }
   }
 
