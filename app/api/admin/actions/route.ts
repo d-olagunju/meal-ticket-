@@ -3,7 +3,6 @@ import { createClient } from '@supabase/supabase-js'
 
 export async function POST(req: Request) {
   try {
-    // Check PIN
     const providedPin = req.headers.get('x-admin-pin')
     if (providedPin !== process.env.ADMIN_PIN) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -28,9 +27,15 @@ export async function POST(req: Request) {
         status: 'pending_approval',
         setup_code: newCode,
         password_hash: 'temp',
-        plain_password: null
+        plain_password: null,
+        device_token: null
       }).eq('id', vendorId)
       return NextResponse.json({ success: true, code: newCode })
+    }
+
+    if (action === 'reset_device') {
+      await supabaseAdmin.from('vendors').update({ device_token: null }).eq('id', vendorId)
+      return NextResponse.json({ success: true })
     }
 
     return NextResponse.json({ success: false, error: "Unknown action" })
