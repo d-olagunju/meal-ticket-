@@ -211,7 +211,7 @@ export default function VendorScanner() {
     return () => { if (scanner.isScanning) scanner.stop().catch(console.error) }
   }, [status])
 
-  if (status === 'loading') return <div className="p-10 text-center text-xl font-bold text-gray-800">Checking login...</div>
+  if (status === 'loading') return <div className="min-h-screen bg-zinc-950 p-10 text-center text-xl font-bold text-white">Checking login...</div>
 
   const servedCards = offlineCards.filter((c: any) => c.status === 'redeemed').sort((a: any, b: any) => new Date(b.redeemed_at).getTime() - new Date(a.redeemed_at).getTime())
   
@@ -221,48 +221,47 @@ export default function VendorScanner() {
   const percentServed = totalCards === 0 ? 0 : Math.round((servedCount / totalCards) * 100)
 
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col items-center pt-10 px-4 pb-4">
+    <div className="min-h-screen bg-zinc-950 flex flex-col items-center pt-10 px-4 pb-4">
       
-      <div className={`fixed top-0 left-0 right-0 text-center py-1 text-xs font-bold text-white z-50 ${isOnline ? 'bg-green-600' : 'bg-red-600'}`}>
+      <div className={`fixed top-0 left-0 right-0 text-center py-1 text-xs font-bold text-white z-50 ${isOnline ? 'bg-emerald-600' : 'bg-rose-600'}`}>
         {isOnline ? 'ONLINE' : 'OFFLINE MODE'}
       </div>
 
-      <div className="w-full max-w-sm bg-white rounded-xl shadow-sm border p-4 mb-4">
-        <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider mb-3">My Inventory</h2>
+      <div className="w-full max-w-sm bg-zinc-900 rounded-2xl border border-zinc-800 p-4 mb-6 mt-4 shadow-xl">
+        <h2 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-3">My Inventory</h2>
         <div className="flex justify-between text-center mb-3">
           <div>
-            <p className="text-2xl font-bold text-gray-800">{totalCards}</p>
-            <p className="text-xs text-gray-500 font-semibold">Total</p>
+            <p className="text-2xl font-bold text-white">{totalCards}</p>
+            <p className="text-xs text-zinc-500 font-semibold">Total</p>
           </div>
           <div>
-            <p className="text-2xl font-bold text-green-600">{servedCount}</p>
-            <p className="text-xs text-gray-500 font-semibold">Served</p>
+            <p className="text-2xl font-bold text-emerald-400">{servedCount}</p>
+            <p className="text-xs text-zinc-500 font-semibold">Served</p>
           </div>
           <div>
-            <p className="text-2xl font-bold text-blue-600">{remainingCount}</p>
-            <p className="text-xs text-gray-500 font-semibold">Remaining</p>
+            <p className="text-2xl font-bold text-indigo-400">{remainingCount}</p>
+            <p className="text-xs text-zinc-500 font-semibold">Remaining</p>
           </div>
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-2.5">
-          <div className="bg-green-500 h-2.5 rounded-full transition-all duration-500" style={{ width: `${percentServed}%` }}></div>
+        <div className="w-full bg-zinc-950 rounded-full h-2.5">
+          <div className="bg-emerald-500 h-2.5 rounded-full transition-all duration-500" style={{ width: `${percentServed}%` }}></div>
         </div>
-        <p className="text-right text-xs text-gray-500 mt-1 font-semibold">{percentServed}% Complete</p>
+        <p className="text-right text-xs text-zinc-500 mt-1 font-semibold">{percentServed}% Complete</p>
       </div>
 
-      <div className="flex bg-white rounded-lg shadow-sm mb-6 w-full max-w-sm overflow-hidden border">
-        <button onClick={() => setActiveTab('scan')} className={`flex-1 py-3 font-bold ${activeTab === 'scan' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>Scanner</button>
-        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold ${activeTab === 'history' ? 'bg-blue-600 text-white' : 'text-gray-600'}`}>History ({servedCount})</button>
+      <div className="flex bg-zinc-900 rounded-xl border border-zinc-800 mb-6 w-full max-w-sm overflow-hidden shadow-lg">
+        <button onClick={() => setActiveTab('scan')} className={`flex-1 py-3 font-bold transition-colors ${activeTab === 'scan' ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-white'}`}>Scanner</button>
+        <button onClick={() => setActiveTab('history')} className={`flex-1 py-3 font-bold transition-colors ${activeTab === 'history' ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-white'}`}>History ({servedCount})</button>
       </div>
 
       {activeTab === 'scan' && (
         <>
           {status === 'idle' && (
             <div className="text-center flex flex-col gap-4 w-full max-w-sm">
-              <button onClick={handleStartScan} className="bg-blue-600 text-white text-2xl font-bold py-6 px-12 rounded-xl shadow-lg active:scale-95 transition">
+              <button onClick={handleStartScan} className="bg-indigo-600 text-white text-2xl font-bold py-6 px-12 rounded-2xl shadow-lg shadow-indigo-500/20 active:scale-95 transition-all">
                 Start Scanning
               </button>
               
-              {/* DEMO SIMULATE SCAN BUTTON */}
               <button 
                 onClick={() => {
                   if (offlineCards.length > 0) {
@@ -270,37 +269,37 @@ export default function VendorScanner() {
                     verifyCard(randomCard.token)
                   }
                 }} 
-                className="text-xs text-blue-500 underline"
+                className="text-xs text-indigo-400 hover:text-indigo-300 underline underline-offset-4 transition-colors"
               >
                 (Demo Mode: Click here to simulate a scan without a card)
               </button>
               
-              <form onSubmit={handleManualSubmit} className="mt-4 bg-white p-4 rounded-xl shadow-sm border">
-                <label className="block text-sm font-bold text-gray-700 mb-2">Card Damaged? Type it:</label>
+              <form onSubmit={handleManualSubmit} className="mt-4 bg-zinc-900 p-4 rounded-2xl shadow-lg border border-zinc-800">
+                <label className="block text-sm font-bold text-zinc-400 mb-2">Card Damaged? Type it:</label>
                 <div className="flex gap-2">
-                  <input type="text" placeholder="e.g. A7B9C2K4" value={manualCode} onChange={e => setManualCode(e.target.value)} className="flex-1 border p-2 rounded text-gray-900 font-mono uppercase text-center font-bold tracking-widest" />
-                  <button type="submit" className="bg-gray-800 text-white font-bold px-4 rounded hover:bg-gray-900">Serve</button>
+                  <input type="text" placeholder="e.g. A7B9C2K4" value={manualCode} onChange={e => setManualCode(e.target.value)} className="flex-1 bg-zinc-950 border border-zinc-700 p-2 rounded-lg text-white font-mono uppercase text-center font-bold tracking-widest focus:outline-none focus:border-indigo-500 transition-colors" />
+                  <button type="submit" className="bg-zinc-800 text-white font-bold px-4 rounded-lg hover:bg-zinc-700 transition-colors">Serve</button>
                 </div>
               </form>
 
-              <form onSubmit={handleFlagSubmit} className="mt-2 bg-red-50 p-4 rounded-xl shadow-sm border border-red-200 text-left">
-                <label className="block text-sm font-bold text-red-800 mb-2">Report Broken Card:</label>
-                <input type="text" placeholder="Card Code (e.g. A7B9C2K4)" value={flagCode} onChange={e => setFlagCode(e.target.value)} className="w-full border p-2 rounded text-gray-900 font-mono uppercase mb-2" />
-                <input type="text" placeholder="Reason (e.g. Won't scan)" value={flagReason} onChange={e => setFlagReason(e.target.value)} className="w-full border p-2 rounded text-gray-900 mb-2" />
-                <button type="submit" className="w-full bg-red-600 text-white font-bold py-2 rounded hover:bg-red-700">Flag to Admin</button>
+              <form onSubmit={handleFlagSubmit} className="mt-2 bg-rose-500/10 p-4 rounded-2xl shadow-lg border border-rose-500/20 text-left">
+                <label className="block text-sm font-bold text-rose-400 mb-2">Report Broken Card:</label>
+                <input type="text" placeholder="Card Code (e.g. A7B9C2K4)" value={flagCode} onChange={e => setFlagCode(e.target.value)} className="w-full bg-zinc-950 border border-zinc-700 p-2 rounded-lg text-white font-mono uppercase mb-2 focus:outline-none focus:border-rose-500 transition-colors" />
+                <input type="text" placeholder="Reason (e.g. Won't scan)" value={flagReason} onChange={e => setFlagReason(e.target.value)} className="w-full bg-zinc-950 border border-zinc-700 p-2 rounded-lg text-white mb-2 focus:outline-none focus:border-rose-500 transition-colors" />
+                <button type="submit" className="w-full bg-rose-600 text-white font-bold py-2 rounded-lg hover:bg-rose-500 transition-colors">Flag to Admin</button>
               </form>
 
-              <button onClick={handleLogout} className="text-red-500 font-medium underline mt-4">Log Out</button>
+              <button onClick={handleLogout} className="text-rose-500 font-medium underline mt-4 hover:text-rose-400 transition-colors">Log Out</button>
             </div>
           )}
 
           {status === 'scanning' && (
-            <div className="w-full max-w-md bg-white p-4 rounded-xl shadow-lg relative">
-              <h2 className="text-xl font-bold mb-4 text-center text-gray-800">Point camera at QR Code</h2>
-              <div id="reader" className="w-full"></div>
+            <div className="w-full max-w-md bg-zinc-900 p-4 rounded-2xl shadow-xl border border-zinc-800 relative">
+              <h2 className="text-xl font-bold mb-4 text-center text-white">Point camera at QR Code</h2>
+              <div id="reader" className="w-full rounded-lg overflow-hidden"></div>
               <div className="flex gap-2 mt-4">
-                <button onClick={() => setStatus('idle')} className="flex-1 bg-gray-300 text-gray-800 py-3 rounded-lg font-bold">Cancel</button>
-                <button onClick={toggleTorch} className="flex-1 bg-yellow-400 text-yellow-900 py-3 rounded-lg font-bold flex items-center justify-center gap-2">
+                <button onClick={() => setStatus('idle')} className="flex-1 bg-zinc-800 text-zinc-300 py-3 rounded-xl font-bold hover:bg-zinc-700 transition-colors">Cancel</button>
+                <button onClick={toggleTorch} className="flex-1 bg-amber-500/20 text-amber-400 border border-amber-500/30 py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-amber-500 hover:text-white transition-colors">
                   {torchOn ? 'Turn Off Light' : 'Flashlight'}
                 </button>
               </div>
@@ -310,23 +309,23 @@ export default function VendorScanner() {
       )}
 
       {activeTab === 'history' && (
-        <div className="w-full max-w-md bg-white rounded-xl shadow-sm border overflow-hidden">
+        <div className="w-full max-w-md bg-zinc-900 rounded-2xl shadow-xl border border-zinc-800 overflow-hidden">
           <div className="max-h-[60vh] overflow-y-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-gray-100 sticky top-0">
+              <thead className="bg-zinc-950 sticky top-0 border-b border-zinc-800">
                 <tr>
-                  <th className="p-3 border-b text-sm text-gray-700">Card ID</th>
-                  <th className="p-3 border-b text-sm text-gray-700">Time Served</th>
+                  <th className="p-3 text-sm text-zinc-400 font-semibold">Card ID</th>
+                  <th className="p-3 text-sm text-zinc-400 font-semibold">Time Served</th>
                 </tr>
               </thead>
               <tbody>
                 {servedCards.length === 0 ? (
-                  <tr><td colSpan={2} className="p-4 text-center text-gray-500">No cards served yet.</td></tr>
+                  <tr><td colSpan={2} className="p-8 text-center text-zinc-500">No cards served yet.</td></tr>
                 ) : (
                   servedCards.map((card: any) => (
-                    <tr key={card.id} className="border-b hover:bg-gray-50">
-                      <td className="p-3 font-mono text-sm">{card.card_id}</td>
-                      <td className="p-3 text-sm text-gray-600">
+                    <tr key={card.id} className="border-b border-zinc-800/50 hover:bg-zinc-800/30 transition-colors">
+                      <td className="p-3 font-mono text-sm text-zinc-300">{card.card_id}</td>
+                      <td className="p-3 text-sm text-zinc-400">
                         {card.redeemed_at ? new Date(card.redeemed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Syncing...'}
                       </td>
                     </tr>
@@ -339,18 +338,18 @@ export default function VendorScanner() {
       )}
 
       {status === 'success' && (
-        <div className="fixed inset-0 bg-green-500 flex flex-col items-center justify-center text-white text-center p-6 z-50">
+        <div className="fixed inset-0 bg-emerald-500 flex flex-col items-center justify-center text-white text-center p-6 z-50">
           <h1 className="text-6xl font-bold mb-4">SUCCESS</h1>
           <p className="text-3xl font-bold">{message}</p>
-          <button onClick={() => { setStatus('idle'); setMessage(''); }} className="mt-12 bg-white text-green-600 px-8 py-4 rounded-lg font-bold text-xl">Scan Next</button>
+          <button onClick={() => { setStatus('idle'); setMessage(''); }} className="mt-12 bg-white text-emerald-600 px-8 py-4 rounded-xl font-bold text-xl hover:bg-zinc-100 transition-colors">Scan Next</button>
         </div>
       )}
 
       {status === 'error' && (
-        <div className="fixed inset-0 bg-red-500 flex flex-col items-center justify-center text-white text-center p-6 z-50">
+        <div className="fixed inset-0 bg-rose-500 flex flex-col items-center justify-center text-white text-center p-6 z-50">
           <h1 className="text-6xl font-bold mb-4">FAILED</h1>
           <p className="text-3xl font-bold">{message}</p>
-          <button onClick={() => { setStatus('idle'); setMessage(''); }} className="mt-12 bg-white text-red-600 px-8 py-4 rounded-lg font-bold text-xl">Try Again</button>
+          <button onClick={() => { setStatus('idle'); setMessage(''); }} className="mt-12 bg-white text-rose-600 px-8 py-4 rounded-xl font-bold text-xl hover:bg-zinc-100 transition-colors">Try Again</button>
         </div>
       )}
     </div>
